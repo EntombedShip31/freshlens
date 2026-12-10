@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <script>
+    try {
+      var q = new URLSearchParams(location.search).get('theme');
+      if (q === 'light' || q === 'dark') localStorage.setItem('shian-theme', q);
+      document.documentElement.dataset.theme = localStorage.getItem('shian-theme') || 'dark';
+    } catch (e) {}
+  </script>
+  <title>{% block title %}食安慧眼{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('upload_page') }}"><span class="mark"></span>食安慧眼</a>
+  <nav>
+    {% if session.uid %}
+      <a href="{{ url_for('upload_page') }}" {% if request.endpoint == 'upload_page' %}class="on"{% endif %}>检测</a>
+      <a href="{{ url_for('try_page') }}" {% if request.endpoint == 'try_page' %}class="on"{% endif %}>快测</a>
+      <a href="{{ url_for('records_page') }}" {% if request.endpoint in ['records_page','review'] %}class="on"{% endif %}>台账</a>
+      <a href="{{ url_for('stats_page') }}" {% if request.endpoint == 'stats_page' %}class="on"{% endif %}>看板</a>
+      <a href="{{ url_for('records_csv') }}">导出</a>
+      <span class="who">{{ session.username }}</span>
+      {% if not public_mode %}<a href="{{ url_for('logout') }}" class="ghost">退出</a>{% endif %}
+    {% endif %}
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="切换配色"></button>
+  </nav>
+</header>
+<main>
+  {% block body %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='echarts.min.js') }}"></script>
+<script>
+(function () {
+  const KEY = 'shian-theme';
+  const root = document.documentElement;
+  const btn = document.getElementById('themeBtn');
+  function paint() {
+    const t = root.dataset.theme;
+    btn.innerHTML = '<span class="ico">' + (t === 'light' ? '☾' : '☀') + '</span>' + (t === 'light' ? '深色' : '浅色');
+  }
+  btn.addEventListener('click', function () {
+    const t = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = t;
+    try { localStorage.setItem(KEY, t); } catch (e) {}
+    paint();
+    window.dispatchEvent(new CustomEvent('themechange', { detail: t }));
+  });
+  paint();
+})();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

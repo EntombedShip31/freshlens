@@ -1,0 +1,29 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# ---------- 运行产物 ----------
+# 用户上传的原图 + Grad-CAM 热力图，运行时生成，不入库
+uploads/
+
+# SQLite 演示库，首次启动自动建表；演示台账用 dev/seed_demo.py 灌
+instance/*.db
+instance/*.db-journal
+
+*.tmp
+
+# Office 打开文档时产生的锁文件
+~$*
+
+# ---------- 模型权重 ----------
+# ResNet18 对比实验中途 OOM 中断，检查点 42.7MB，不入库；用 experiments/run_resnet18.cmd 复现
+runs/resnet18-cmp/
+
+# ---------- 环境与密钥 ----------
+.env
+.kaggle/
+*.pem

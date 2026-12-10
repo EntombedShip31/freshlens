@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <script>
+    try {
+      var q = new URLSearchParams(location.search).get('theme');
+      if (q === 'light' || q === 'dark') localStorage.setItem('shian-theme', q);
+      document.documentElement.dataset.theme = localStorage.getItem('shian-theme') || 'dark';
+    } catch (e) {}
+  </script>
+  <title>统计看板 · 食安慧眼</title>
+  <link rel="stylesheet" href="file:///D:/桌面/python语言面向对象程序设计作业文件夹/期末课程设计/食安慧眼/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><span class="mark"></span>食安慧眼</a>
+  <nav>
+    
+      <a href="/" >检测</a>
+      <a href="/records" >台账</a>
+      <a href="/stats" class="on">看板</a>
+      <a href="/records.csv">导出</a>
+      <span class="who">admin</span>
+      <a href="/logout" class="ghost">退出</a>
+    
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="切换配色"></button>
+  </nav>
+</header>
+<main>
+  
+<div class="page-head">
+  <h2>食材质量总览<span class="thin">。</span></h2>
+</div>
+
+<div class="chips" id="summary"></div>
+
+<div class="grid-2">
+  <div class="card"><h3>检测量与不合格数（近 14 天）</h3><div id="c1" class="chart"></div></div>
+  <div class="card"><h3>状态分布</h3><div id="c2" class="chart"></div></div>
+  <div class="card"><h3>各食材不合格率</h3><div id="c3" class="chart"></div></div>
+  <div class="card"><h3>供应商不合格率</h3><div id="c4" class="chart"></div></div>
+</div>
+
+</main>
+<script src="file:///D:/桌面/python语言面向对象程序设计作业文件夹/期末课程设计/食安慧眼/static/echarts.min.js"></script>
+<script>
+(function () {
+  const KEY = 'shian-theme';
+  const root = document.documentElement;
+  const btn = document.getElementById('themeBtn');
+  function paint() {
+    const t = root.dataset.theme;
+    btn.innerHTML = '<span class="ico">' + (t === 'light' ? '☾' : '☀') + '</span>' + (t === 'light' ? '深色' : '浅色');
+  }
+  btn.addEventListener('click', function () {
+    const t = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = t;
+    try { localStorage.setItem(KEY, t); } catch (e) {}
+    paint();
+    window.dispatchEvent(new CustomEvent('themechange', { detail: t }));
+  });
+  paint();
+})();
+</script>
+
+<script>
+const CHARTS = ['c1', 'c2', 'c3', 'c4'];
+let LAST = null;
+
+function tokens() {
+  const light = document.documentElement.dataset.theme === 'light';
+  if (light) return {
+    lime:'#2C7A38', mint:'#12775A', red:'#B3261E', amber:'#8A5A00',
+    dim:'#586159', ink:'#0C0E0C', line:'rgba(12,14,12,.16)', split:'rgba(12,14,12,.08)',
+    tipBg:'#FFFFFF', tipBorder:'rgba(12,14,12,.18)', panel:'#FFFFFF'
+  };
+  return {
+    lime:'#C8F94E', mint:'#5AE6B0', red:'#FF6B5E', amber:'#FFC24B',
+    dim:'#93A098', ink:'#EAF0E9', line:'#2C332E', split:'rgba(255,255,255,.06)',
+    tipBg:'#121614', tipBorder:'rgba(255,255,255,.14)', panel:'#0D100E'
+  };
+}
+
+function draw(d) {
+  const T = tokens();
+  CHARTS.forEach(id => { const el = document.getElementById(id); const i = echarts.getInstanceByDom(el); if (i) i.dispose(); });
+
+  const AXIS = {
+    axisLine:{ lineStyle:{ color:T.line } },
+    axisLabel:{ color:T.dim, fontSize:13 },
+    splitLine:{ lineStyle:{ color:T.split } },
+    axisTick:{ show:false }
+  };
+  const BASE = {
+    backgroundColor:'transparent',
+    textStyle:{ color:T.ink, fontSize:14 },
+    grid:{ left:58, right:24, top:52, bottom:44 },
+    tooltip:{ trigger:'axis', backgroundColor:T.tipBg, borderColor:T.tipBorder,
+      textStyle:{ color:T.ink, fontSize:13 }, axisPointer:{ lineStyle:{ color:T.lime, opacity:.4 } } }
+  };
+  const grad = (a, b) => new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset:0, color:a}, {offset:1, color:b}]);
+
+  echarts.init(document.getElementById('c1')).setOption({
+    ...BASE,
+    legend:{ top:6, right:8, itemWidth:14, itemHeight:8, textStyle:{ color:T.dim, fontSize:13 } },
+    xAxis:{ type:'category', data:d.trend.days.map(x => x.slice(5)), ...AXIS },
+    yAxis:[{ type:'value', name:'检测量', nameTextStyle:{color:T.dim}, ...AXIS },
+           { type:'value', name:'不合格', nameTextStyle:{color:T.dim}, ...AXIS, splitLine:{show:false} }],
+    series:[
+      { name:'检测量', type:'bar', barWidth:'46%', data:d.trend.total,
+        itemStyle:{ borderRadius:[4,4,0,0], color:grad(T.lime + 'E6', T.lime + '40') } },
+      { name:'不合格', type:'line', yAxisIndex:1, data:d.trend.fail, smooth:true, symbol:'circle', symbolSize:6,
+        lineStyle:{ width:2, color:T.red }, itemStyle:{ color:T.red } }
+    ]
+  });
+
+  echarts.init(document.getElementById('c2')).setOption({
+    ...BASE,
+    color:[T.lime, T.red, T.amber],
+    legend:{ bottom:2, left:'center', itemWidth:12, itemHeight:12, textStyle:{ color:T.dim, fontSize:13 } },
+    series:[{ type:'pie', radius:['48%','72%'], center:['50%','46%'],
+      data:d.status.map(s => ({ ...s, itemStyle:{ color: ({'合格':T.lime,'不合格':T.red,'待复核':T.amber})[s.name] || T.mint } })),
+      itemStyle:{ borderColor:T.panel, borderWidth:3 },
+      label:{ color:T.ink, fontSize:14, formatter:'{b} {d}%' },
+      labelLine:{ lineStyle:{ color:T.split } } }]
+  });
+
+  const foods = d.food.map(x => x.food_cn || x.food);
+  const frate = d.food.map(x => x.total ? +(x.fail / x.total * 100).toFixed(1) : 0);
+  echarts.init(document.getElementById('c3')).setOption({
+    ...BASE,
+    grid:{ left:58, right:24, top:36, bottom:46 },
+    xAxis:{ type:'category', data:foods, ...AXIS },
+    yAxis:{ type:'value', name:'不合格率 %', nameTextStyle:{color:T.dim}, max:100, ...AXIS },
+    series:[{ type:'bar', barWidth:'42%', data:frate,
+      itemStyle:{ borderRadius:[4,4,0,0], color:grad(T.red + 'D9', T.red + '33') },
+      label:{ show:true, position:'top', color:T.red, fontSize:13, formatter:'{c}%' } }]
+  });
+
+  const sup = d.supplier.map(x => x.supplier);
+  const srate = d.supplier.map(x => x.total ? +(x.fail / x.total * 100).toFixed(1) : 0);
+  echarts.init(document.getElementById('c4')).setOption({
+    ...BASE,
+    grid:{ left:58, right:24, top:36, bottom:60 },
+    xAxis:{ type:'category', data:sup, ...AXIS, axisLabel:{ color:T.dim, fontSize:13, rotate:18 } },
+    yAxis:{ type:'value', name:'不合格率 %', nameTextStyle:{color:T.dim}, max:100, ...AXIS },
+    series:[{ type:'bar', barWidth:'42%', data:srate,
+      itemStyle:{ borderRadius:[4,4,0,0], color:grad(T.mint + 'D9', T.mint + '33') },
+      label:{ show:true, position:'top', color:T.mint, fontSize:13, formatter:'{c}%' } }]
+  });
+}
+
+Promise.resolve({"food": [{"fail": 8, "food": "apple", "food_cn": "苹果", "total": 28}, {"fail": 9, "food": "banana", "food_cn": "香蕉", "total": 28}, {"fail": 7, "food": "cucumber", "food_cn": "黄瓜", "total": 28}, {"fail": 7, "food": "orange", "food_cn": "橙子", "total": 28}, {"fail": 8, "food": "potato", "food_cn": "土豆", "total": 28}, {"fail": 7, "food": "tomato", "food_cn": "番茄", "total": 28}], "status": [{"name": "不合格", "value": 46}, {"name": "合格", "value": 115}, {"name": "待复核", "value": 7}], "summary": {"total": 168, "不合格": 46, "合格": 115, "待复核": 7}, "supplier": [{"fail": 12, "supplier": "禾丰配送", "total": 42}, {"fail": 17, "supplier": "川府菜篮子", "total": 42}, {"fail": 7, "supplier": "鲜达供应链", "total": 30}, {"fail": 8, "supplier": "蜀源生鲜", "total": 39}, {"fail": 2, "supplier": "绿苑农贸", "total": 15}], "trend": {"days": ["2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"], "fail": [3, 8, 3, 2, 4, 1, 3, 2, 3, 2, 5, 5, 1, 3], "total": [13, 20, 13, 12, 12, 10, 7, 9, 17, 13, 11, 10, 10, 6]}}).then(d => {
+  LAST = d;
+  const s = d.summary;
+  document.getElementById('summary').innerHTML = `
+    <div class="chip"><b>${s.total||0}</b><span>总检测</span></div>
+    <div class="chip ok"><b>${s['合格']||0}</b><span>合格</span></div>
+    <div class="chip bad"><b>${s['不合格']||0}</b><span>不合格</span></div>
+    <div class="chip warn"><b>${s['待复核']||0}</b><span>待复核</span></div>`;
+  draw(d);
+});
+
+window.addEventListener('themechange', () => { if (LAST) draw(LAST); });
+window.addEventListener('resize', () => CHARTS.forEach(id => {
+  const el = document.getElementById(id); const i = echarts.getInstanceByDom(el); if (i) i.resize();
+}));
+</script>
+
+</body>
+</html>

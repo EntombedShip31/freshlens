@@ -1,0 +1,123 @@
+{
+  "classes": [
+    "apple_fresh",
+    "apple_rotten",
+    "banana_fresh",
+    "banana_rotten",
+    "cucumber_fresh",
+    "cucumber_rotten",
+    "orange_fresh",
+    "orange_rotten",
+    "potato_fresh",
+    "potato_rotten",
+    "tomato_fresh",
+    "tomato_rotten"
+  ],
+  "splits": {
+    "train": 2090,
+    "val": 446,
+    "test": 446
+  },
+  "per_class": [
+    {
+      "class": "apple_fresh",
+      "support": 30,
+      "precision": 1.0,
+      "recall": 0.9667,
+      "f1": 0.9831
+    },
+    {
+      "class": "apple_rotten",
+      "support": 30,
+      "precision": 0.9677,
+      "recall": 1.0,
+      "f1": 0.9836
+    },
+    {
+      "class": "banana_fresh",
+      "support": 30,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "class": "banana_rotten",
+      "support": 30,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "class": "cucumber_fresh",
+      "support": 42,
+      "precision": 0.9318,
+      "recall": 0.9762,
+      "f1": 0.9535
+    },
+    {
+      "class": "cucumber_rotten",
+      "support": 38,
+      "precision": 0.9722,
+      "recall": 0.9211,
+      "f1": 0.9459
+    },
+    {
+      "class": "orange_fresh",
+      "support": 30,
+      "precision": 0.9667,
+      "recall": 0.9667,
+      "f1": 0.9667
+    },
+    {
+      "class": "orange_rotten",
+      "support": 30,
+      "precision": 0.9667,
+      "recall": 0.9667,
+      "f1": 0.9667
+    },
+    {
+      "class": "potato_fresh",
+      "support": 40,
+      "precision": 0.8298,
+      "recall": 0.975,
+      "f1": 0.8966
+    },
+    {
+      "class": "potato_rotten",
+      "support": 55,
+      "precision": 0.9592,
+      "recall": 0.8545,
+      "f1": 0.9038
+    },
+    {
+      "class": "tomato_fresh",
+      "support": 38,
+      "precision": 1.0,
+      "recall": 0.9737,
+      "f1": 0.9867
+    },
+    {
+      "class": "tomato_rotten",
+      "support": 53,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  ],
+  "accuracy": 0.9618834080717489,
+  "macro_f1": 0.9655,
+  "min_recall": {
+    "class": "potato_rotten",
+    "value": 0.8545
+  },
+  "demo": {
+    "total": 168,
+    "pass": 115,
+    "fail": 46,
+    "review": 7,
+    "fail_rate": 0.2738,
+    "seed_date": "2026-11-20"
+  },
+  "run": "mobilenet_v3_small-20261127-group",
+  "split_method": "embedding-cos0.99+dhash2 group split 70/15/15"
+}

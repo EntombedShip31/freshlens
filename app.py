@@ -1,0 +1,495 @@
+"""食安慧眼 —— 食堂食材新鲜度检测平台（Flask 单文件后端）
+
+启动：
+    python app.py
+默认 SQLite；接 MySQL 时设置环境变量：
+    DATABASE_URL=mysql+pymysql://user:pass@127.0.0.1:3306/shian?charset=utf8mb4
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import os
+import re
+import uuid
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from flask import (Flask, abort, flash, jsonify, redirect, render_template,
+                   request, send_file, session, url_for)
+from flask_sqlalchemy import SQLAlchemy
+from PIL import Image
+from sqlalchemy import case, func
+from werkzeug.security import check_password_hash, generate_password_hash
+
+BASE = Path(__file__).resolve().parent
+UPLOAD_DIR = BASE / "uploads"
+CAM_DIR = UPLOAD_DIR / "cam"
+UPLOAD_DIR.mkdir(exist_ok=True)
+CAM_DIR.mkdir(exist_ok=True)
+(BASE / "instance").mkdir(exist_ok=True)
+
+CONF_THRESHOLD = float(os.environ.get("CONF_THRESHOLD", 0.6))
+
+FOOD_CN = {"apple": "苹果", "banana": "香蕉", "tomato": "番茄",
+           "potato": "土豆", "cucumber": "黄瓜", "orange": "橙子"}
+
+# 批次编码只允许字母、数字、连字符和下划线：既防手滑，也挡住把 SQL 片段当批次的输入。
+# 真正挡住注入的是 SQLAlchemy 的绑定参数，这里只做输入合法性校验。
+BATCH_CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$")
+
+# 公网演示模式：免登录，所有人以「访客」身份留痕（SHIAN_PUBLIC=1）
+PUBLIC_MODE = os.environ.get("SHIAN_PUBLIC") == "1"
+
+app = Flask(__name__)
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "shian-dev-secret")
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
+    "DATABASE_URL", f"sqlite:///{(BASE / 'instance' / 'shian.db').as_posix()}"
+)
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
+
+db = SQLAlchemy(app)
+
+
+# ---------------------------------------------------------------- 数据模型
+class User(db.Model):
+    __tablename__ = "user"
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(64), unique=True, nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    role = db.Column(db.String(32), default="检验员")
+
+
+class Batch(db.Model):
+    __tablename__ = "batch"
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(64), unique=True, nullable=False)
+    supplier = db.Column(db.String(64), nullable=False)
+    food = db.Column(db.String(32), nullable=False)
+    arrival_date = db.Column(db.Date, nullable=False)
+    quantity = db.Column(db.Integer, default=0)
+    note = db.Column(db.String(255), default="")
+
+
+class Record(db.Model):
+    __tablename__ = "record"
+    id = db.Column(db.Integer, primary_key=True)
+    batch_id = db.Column(db.Integer, db.ForeignKey("batch.id"), nullable=False)
+    food = db.Column(db.String(32), nullable=False)
+    label = db.Column(db.String(64), nullable=False)          # 模型判定
+    confidence = db.Column(db.Float, nullable=False)
+    status = db.Column(db.String(16), nullable=False)         # 合格 / 不合格 / 待复核
+    reviewed_label = db.Column(db.String(64))
+    reviewer = db.Column(db.String(64))
+    operator = db.Column(db.String(64), nullable=False)
+    image_path = db.Column(db.String(255), nullable=False)
+    cam_path = db.Column(db.String(255))
+    created_at = db.Column(db.DateTime, default=datetime.now, index=True)
+
+    batch = db.relationship("Batch", backref=db.backref("records", lazy=True))
+
+
+def decide_status(label: str, confidence: float) -> str:
+    if confidence < CONF_THRESHOLD:
+        return "待复核"
+    return "不合格" if label.endswith("rotten") else "合格"
+
+
+def latest_ckpt() -> Path | None:
+    runs = sorted((BASE / "runs").glob("*/best.pt"), key=lambda p: p.stat().st_mtime)
+    return runs[-1] if runs else None
+
+
+ENGINE = None
+ENGINE_ERROR = None
+_ck = latest_ckpt()
+# SHIAN_NO_MODEL=1 时跳过模型加载：只读页面（台账、看板、导出）不占显存与内存
+if os.environ.get("SHIAN_ENGINE") == "onnx":
+    try:
+        from inference_onnx import OnnxEngine
+
+        _m = BASE / "models"
+        ENGINE = OnnxEngine(_m / "mobilenet_v3_small.onnx", _m / "mobilenet_v3_small.meta.json")
+        print(f"[模型] ONNX 已加载（{len(ENGINE.classes)} 类，{ENGINE.device}）")
+    except Exception as e:
+        ENGINE_ERROR = f"{type(e).__name__}: {e}"
+        print(f"[模型] ONNX 加载失败：{ENGINE_ERROR}")
+elif _ck and os.environ.get("SHIAN_NO_MODEL") != "1":
+    try:
+        from inference import FreshnessEngine
+
+        ENGINE = FreshnessEngine(_ck)
+        print(f"[模型] 已加载 {_ck.name}（{len(ENGINE.classes)} 类，{ENGINE.device}）")
+    except Exception as e:  # 模型缺失时页面仍可打开
+        ENGINE_ERROR = f"{type(e).__name__}: {e}"
+        print(f"[模型] 加载失败：{ENGINE_ERROR}")
+
+
+# ---------------------------------------------------------------- 通用工具
+def login_required(fn):
+    from functools import wraps
+
+    @wraps(fn)
+    def wrapper(*a, **kw):
+        if PUBLIC_MODE:
+            if not session.get("uid"):
+                session.update(uid=-1, username="访客", role="访客")
+            return fn(*a, **kw)
+        if not session.get("uid"):
+            return redirect(url_for("login", next=request.path))
+        return fn(*a, **kw)
+
+    return wrapper
+
+
+@app.context_processor
+def inject_mode():
+    return {"public_mode": PUBLIC_MODE}
+
+
+def current_operator() -> str:
+    return session.get("username", "匿名")
+
+
+@app.template_filter("foodcn")
+def foodcn(value: str) -> str:
+    return FOOD_CN.get(value, value)
+
+
+@app.template_filter("labelcn")
+def labelcn(value: str) -> str:
+    food, _, state = (value or "").rpartition("_")
+    cn = FOOD_CN.get(food, food)
+    st = {"fresh": "新鲜", "rotten": "变质"}.get(state, state)
+    return f"{cn}·{st}" if food else (value or "")
+
+
+def filter_records(q):
+    food = request.args.get("food", "").strip()
+    status = request.args.get("status", "").strip()
+    start = request.args.get("start", "").strip()
+    end = request.args.get("end", "").strip()
+    if food:
+        q = q.filter(Record.food == food)
+    if status:
+        q = q.filter(Record.status == status)
+    if start:
+        q = q.filter(Record.created_at >= datetime.fromisoformat(start))
+    if end:
+        q = q.filter(Record.created_at < datetime.fromisoformat(end) + timedelta(days=1))
+    return q
+
+
+# ---------------------------------------------------------------- 页面
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if PUBLIC_MODE:
+        return redirect(url_for("upload_page"))
+    if request.method == "POST":
+        u = User.query.filter_by(username=request.form.get("username", "").strip()).first()
+        if u and check_password_hash(u.password_hash, request.form.get("password", "")):
+            session.update(uid=u.id, username=u.username, role=u.role)
+            return redirect(request.args.get("next") or url_for("upload_page"))
+        return render_template("login.html", error="用户名或密码不正确")
+    return render_template("login.html")
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+@app.route("/")
+@login_required
+def upload_page():
+    batches = (Batch.query.order_by(Batch.arrival_date.desc(), Batch.id.desc()).limit(200).all())
+    latest = batches[0].id if batches else None
+    selected = request.args.get("batch", type=int) or latest
+    return render_template(
+        "upload.html",
+        batches=batches,
+        selected_batch=selected,
+        today=date.today().isoformat(),
+        food_map=FOOD_CN,
+        engine_ok=ENGINE is not None,
+        engine_error=ENGINE_ERROR,
+        threshold=CONF_THRESHOLD,
+        classes=ENGINE.classes if ENGINE else [],
+    )
+
+
+@app.route("/try")
+@login_required
+def try_page():
+    return render_template(
+        "try.html",
+        food_map=FOOD_CN,
+        engine_ok=ENGINE is not None,
+        engine_error=ENGINE_ERROR,
+        threshold=CONF_THRESHOLD,
+    )
+
+
+@app.route("/batch/new", methods=["POST"])
+@login_required
+def new_batch():
+    code = (request.form.get("code") or "").strip()
+    supplier = (request.form.get("supplier") or "").strip()
+    food = (request.form.get("food") or "").strip()
+    arrival = (request.form.get("arrival_date") or "").strip()
+    if not code or not supplier or food not in FOOD_CN or not arrival:
+        flash("批次创建失败：编码、供应商、品类、到货日期都要填。", "err")
+        return redirect(url_for("upload_page"))
+    if not BATCH_CODE_RE.match(code):
+        flash("批次编码只能由字母、数字、点、横线、下划线组成，2～32 位，例如 BT20261204-01。", "err")
+        return redirect(url_for("upload_page"))
+    if len(supplier) > 64:
+        flash("供应商名称最多 64 个字。", "err")
+        return redirect(url_for("upload_page"))
+    if Batch.query.filter_by(code=code).first():
+        flash(f"批次编码 {code} 已存在，换一个。", "err")
+        return redirect(url_for("upload_page"))
+    try:
+        batch = Batch(code=code, supplier=supplier, food=food,
+                      arrival_date=date.fromisoformat(arrival), quantity=0, note="")
+    except ValueError:
+        flash("到货日期格式不对。", "err")
+        return redirect(url_for("upload_page"))
+    db.session.add(batch)
+    db.session.commit()
+    flash(f"已创建批次 {code} · {supplier} · {FOOD_CN[food]}", "ok")
+    return redirect(url_for("upload_page", batch=batch.id))
+
+
+@app.route("/records")
+@login_required
+def records_page():
+    q = filter_records(Record.query)
+    rows = q.order_by(Record.created_at.desc()).limit(300).all()
+    foods = [(r[0], FOOD_CN.get(r[0], r[0])) for r in
+             db.session.query(Record.food).distinct().order_by(Record.food)]
+    counts = {
+        "total": q.count(),
+        "fail": filter_records(Record.query).filter(Record.status == "不合格").count(),
+        "pending": filter_records(Record.query).filter(Record.status == "待复核").count(),
+    }
+    return render_template("records.html", rows=rows, foods=foods, counts=counts, args=request.args)
+
+
+@app.route("/records.csv")
+@login_required
+def records_csv():
+    rows = filter_records(Record.query).order_by(Record.created_at.desc()).all()
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["记录号", "批次", "供应商", "食材", "判定", "置信度", "状态", "复核结论", "复核人", "经手人", "时间"])
+    for r in rows:
+        w.writerow([r.id, r.batch.code, r.batch.supplier, FOOD_CN.get(r.food, r.food), r.label,
+                    f"{r.confidence:.4f}", r.status, r.reviewed_label or "", r.reviewer or "",
+                    r.operator, r.created_at.strftime("%Y-%m-%d %H:%M")])
+    data = io.BytesIO(buf.getvalue().encode("utf-8-sig"))
+    return send_file(data, mimetype="text/csv", as_attachment=True, download_name="检测台账.csv")
+
+
+@app.route("/stats")
+@login_required
+def stats_page():
+    return render_template("stats.html")
+
+
+@app.route("/records/<int:rid>/review", methods=["POST"])
+@login_required
+def review(rid: int):
+    r = db.get_or_404(Record, rid)
+    label = request.form.get("reviewed_label", "").strip()
+    if label:
+        r.reviewed_label = label
+        r.reviewer = current_operator()
+        r.status = "不合格" if label.endswith("rotten") else "合格"
+        db.session.commit()
+    return redirect(request.referrer or url_for("records_page"))
+
+
+# ---------------------------------------------------------------- 接口
+@app.route("/api/predict", methods=["POST"])
+@login_required
+def api_predict():
+    if ENGINE is None:
+        return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
+    file = request.files.get("image")
+    batch_id = request.form.get("batch_id", type=int)
+    if not file or not batch_id:
+        return jsonify({"ok": False, "error": "缺少图片或批次"}), 400
+    batch = db.get_or_404(Batch, batch_id)
+
+    try:
+        img = Image.open(file.stream)
+        img.load()
+    except Exception:
+        return jsonify({"ok": False, "error": "无法解析图片"}), 400
+
+    day = datetime.now().strftime("%Y%m%d")
+    (UPLOAD_DIR / day).mkdir(exist_ok=True)
+    name = uuid.uuid4().hex[:12]
+    rel = f"uploads/{day}/{name}.jpg"
+    img.convert("RGB").save(BASE / rel, quality=92)
+
+    result = None
+    try:
+        result = ENGINE.predict(img)
+    except Exception as exc:
+        app.logger.exception("推理失败")
+        return jsonify({"ok": False, "error": f"推理失败：{exc}"}), 500
+    cam_rel = None
+    try:
+        cam_abs = ENGINE.cam_overlay(img, CAM_DIR / f"{name}.png", result.get("index"))
+        cam_rel = f"uploads/cam/{cam_abs.name}"
+    except Exception:
+        pass
+
+    rec = Record(
+        batch_id=batch.id, food=batch.food, label=result["label"],
+        confidence=result["confidence"], status=decide_status(result["label"], result["confidence"]),
+        operator=current_operator(), image_path=rel, cam_path=cam_rel,
+    )
+    db.session.add(rec)
+    db.session.commit()
+
+    return jsonify({
+        "ok": True,
+        "record_id": rec.id,
+        "label": result["label"],
+        "food": result["food"],
+        "state": result["state"],
+        "confidence": round(result["confidence"], 4),
+        "status": rec.status,
+        "probs": result["probs"],
+        "image_url": url_for("media", filename=rel),
+        "cam_url": url_for("media", filename=cam_rel) if cam_rel else None,
+        "batch": {"code": batch.code, "supplier": batch.supplier},
+    })
+
+
+@app.route("/api/try", methods=["POST"])
+@login_required
+def api_try():
+    """快速试算：只要一张图，不写台账、不关联批次。"""
+    if ENGINE is None:
+        return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
+    file = request.files.get("image")
+    if not file or not file.filename:
+        return jsonify({"ok": False, "error": "没有收到图片"}), 400
+
+    try:
+        img = Image.open(file.stream)
+        img.load()
+    except Exception:
+        return jsonify({"ok": False, "error": "无法解析图片"}), 400
+
+    day = datetime.now().strftime("%Y%m%d")
+    out_dir = UPLOAD_DIR / "try" / day
+    out_dir.mkdir(parents=True, exist_ok=True)
+    name = uuid.uuid4().hex[:12]
+    rel = f"uploads/try/{day}/{name}.jpg"
+    img.convert("RGB").save(BASE / rel, quality=92)
+
+    try:
+        result = ENGINE.predict(img)
+    except Exception as exc:
+        app.logger.exception("试算推理失败")
+        return jsonify({"ok": False, "error": f"推理失败：{exc}"}), 500
+
+    cam_rel = None
+    try:
+        cam_abs = ENGINE.cam_overlay(img, CAM_DIR / f"{name}.png", result.get("index"))
+        cam_rel = f"uploads/cam/{cam_abs.name}"
+    except Exception:
+        pass
+
+    return jsonify({
+        "ok": True,
+        "label": result["label"],
+        "food": result["food"],
+        "state": result["state"],
+        "confidence": round(result["confidence"], 4),
+        "p_rot": round(result.get("p_rot", 0.0), 4),
+        "status": decide_status(result["label"], result["confidence"]),
+        "probs": result["probs"],
+        "image_url": url_for("media", filename=rel),
+        "cam_url": url_for("media", filename=cam_rel) if cam_rel else None,
+    })
+
+
+@app.route("/media/<path:filename>")
+def media(filename: str):
+    p = (BASE / filename).resolve()
+    if not str(p).startswith(str(BASE.resolve())) or not p.exists():
+        abort(404)
+    return send_file(p)
+
+
+@app.route("/api/stats")
+@login_required
+def api_stats():
+    today = date.today()
+    start = today - timedelta(days=13)
+
+    daily = (
+        db.session.query(
+            func.date(Record.created_at).label("d"),
+            func.count(Record.id),
+            func.sum(case((Record.status == "不合格", 1), else_=0)),
+        )
+        .filter(Record.created_at >= datetime.combine(start, datetime.min.time()))
+        .group_by("d").order_by("d").all()
+    )
+    daily_map = {str(r[0]): (r[1], int(r[2] or 0)) for r in daily}
+    days = [(start + timedelta(days=i)).isoformat() for i in range(14)]
+    trend = {
+        "days": days,
+        "total": [daily_map.get(d, (0, 0))[0] for d in days],
+        "fail": [daily_map.get(d, (0, 0))[1] for d in days],
+    }
+
+    by_food = (
+        db.session.query(Record.food, func.count(Record.id),
+                         func.sum(case((Record.status == "不合格", 1), else_=0)))
+        .group_by(Record.food).all()
+    )
+    food_stats = [{"food": f, "food_cn": FOOD_CN.get(f, f), "total": t, "fail": int(x or 0)}
+                  for f, t, x in by_food]
+
+    by_supplier = (
+        db.session.query(Batch.supplier, func.count(Record.id),
+                         func.sum(case((Record.status == "不合格", 1), else_=0)))
+        .join(Batch, Record.batch_id == Batch.id).group_by(Batch.supplier).all()
+    )
+    supplier_stats = [{"supplier": s, "total": t, "fail": int(x or 0)} for s, t, x in by_supplier]
+
+    by_status = dict(db.session.query(Record.status, func.count(Record.id)).group_by(Record.status).all())
+
+    return jsonify({
+        "trend": trend,
+        "food": food_stats,
+        "supplier": supplier_stats,
+        "status": [{"name": k, "value": int(v)} for k, v in by_status.items()],
+        "summary": {"total": sum(by_status.values()), **{k: int(v) for k, v in by_status.items()}},
+    })
+
+
+@app.cli.command("init-db")
+def init_db_cmd():
+    db.create_all()
+    print("建表完成")
+
+
+with app.app_context():
+    db.create_all()
+
+
+if __name__ == "__main__":
+    _port = int(os.environ.get("PORT", "5000"))
+    app.run(host="127.0.0.1", port=_port, debug=False, threaded=True)

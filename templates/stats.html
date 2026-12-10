@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}统计看板 · 食安慧眼{% endblock %}
+{% block body %}
+<div class="page-head">
+  <h2>食材质量总览<span class="thin">。</span></h2>
+</div>
+
+<div class="chips" id="summary"></div>
+
+<div class="grid-2">
+  <div class="card"><h3>检测量与不合格数（近 14 天）</h3><div id="c1" class="chart"></div></div>
+  <div class="card"><h3>状态分布</h3><div id="c2" class="chart"></div></div>
+  <div class="card"><h3>各食材不合格率</h3><div id="c3" class="chart"></div></div>
+  <div class="card"><h3>供应商不合格率</h3><div id="c4" class="chart"></div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CHARTS = ['c1', 'c2', 'c3', 'c4'];
+let LAST = null;
+
+function tokens() {
+  const light = document.documentElement.dataset.theme === 'light';
+  if (light) return {
+    lime:'#2C7A38', mint:'#12775A', red:'#B3261E', amber:'#8A5A00',
+    dim:'#586159', ink:'#0C0E0C', line:'rgba(12,14,12,.16)', split:'rgba(12,14,12,.08)',
+    tipBg:'#FFFFFF', tipBorder:'rgba(12,14,12,.18)', panel:'#FFFFFF'
+  };
+  return {
+    lime:'#C8F94E', mint:'#5AE6B0', red:'#FF6B5E', amber:'#FFC24B',
+    dim:'#93A098', ink:'#EAF0E9', line:'#2C332E', split:'rgba(255,255,255,.06)',
+    tipBg:'#121614', tipBorder:'rgba(255,255,255,.14)', panel:'#0D100E'
+  };
+}
+
+function draw(d) {
+  const T = tokens();
+  CHARTS.forEach(id => { const el = document.getElementById(id); const i = echarts.getInstanceByDom(el); if (i) i.dispose(); });
+
+  const AXIS = {
+    axisLine:{ lineStyle:{ color:T.line } },
+    axisLabel:{ color:T.dim, fontSize:13 },
+    splitLine:{ lineStyle:{ color:T.split } },
+    axisTick:{ show:false }
+  };
+  const BASE = {
+    backgroundColor:'transparent',
+    textStyle:{ color:T.ink, fontSize:14 },
+    grid:{ left:58, right:24, top:52, bottom:44 },
+    tooltip:{ trigger:'axis', backgroundColor:T.tipBg, borderColor:T.tipBorder,
+      textStyle:{ color:T.ink, fontSize:13 }, axisPointer:{ lineStyle:{ color:T.lime, opacity:.4 } } }
+  };
+  const grad = (a, b) => new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset:0, color:a}, {offset:1, color:b}]);
+
+  echarts.init(document.getElementById('c1')).setOption({
+    ...BASE,
+    legend:{ top:6, right:8, itemWidth:14, itemHeight:8, textStyle:{ color:T.dim, fontSize:13 } },
+    xAxis:{ type:'category', data:d.trend.days.map(x => x.slice(5)), ...AXIS },
+    yAxis:[{ type:'value', name:'检测量', nameTextStyle:{color:T.dim}, ...AXIS },
+           { type:'value', name:'不合格', nameTextStyle:{color:T.dim}, ...AXIS, splitLine:{show:false} }],
+    series:[
+      { name:'检测量', type:'bar', barWidth:'46%', data:d.trend.total,
+        itemStyle:{ borderRadius:[4,4,0,0], color:grad(T.lime + 'E6', T.lime + '40') } },
+      { name:'不合格', type:'line', yAxisIndex:1, data:d.trend.fail, smooth:true, symbol:'circle', symbolSize:6,
+        lineStyle:{ width:2, color:T.red }, itemStyle:{ color:T.red } }
+    ]
+  });
+
+  echarts.init(document.getElementById('c2')).setOption({
+    ...BASE,
+    color:[T.lime, T.red, T.amber],
+    legend:{ bottom:2, left:'center', itemWidth:12, itemHeight:12, textStyle:{ color:T.dim, fontSize:13 } },
+    series:[{ type:'pie', radius:['48%','72%'], center:['50%','46%'],
+      data:d.status.map(s => ({ ...s, itemStyle:{ color: ({'合格':T.lime,'不合格':T.red,'待复核':T.amber})[s.name] || T.mint } })),
+      itemStyle:{ borderColor:T.panel, borderWidth:3 },
+      label:{ color:T.ink, fontSize:14, formatter:'{b} {d}%' },
+      labelLine:{ lineStyle:{ color:T.split } } }]
+  });
+
+  const foods = d.food.map(x => x.food_cn || x.food);
+  const frate = d.food.map(x => x.total ? +(x.fail / x.total * 100).toFixed(1) : 0);
+  echarts.init(document.getElementById('c3')).setOption({
+    ...BASE,
+    grid:{ left:58, right:24, top:36, bottom:46 },
+    xAxis:{ type:'category', data:foods, ...AXIS },
+    yAxis:{ type:'value', name:'不合格率 %', nameTextStyle:{color:T.dim}, max:100, ...AXIS },
+    series:[{ type:'bar', barWidth:'42%', data:frate,
+      itemStyle:{ borderRadius:[4,4,0,0], color:grad(T.red + 'D9', T.red + '33') },
+      label:{ show:true, position:'top', color:T.red, fontSize:13, formatter:'{c}%' } }]
+  });
+
+  const sup = d.supplier.map(x => x.supplier);
+  const srate = d.supplier.map(x => x.total ? +(x.fail / x.total * 100).toFixed(1) : 0);
+  echarts.init(document.getElementById('c4')).setOption({
+    ...BASE,
+    grid:{ left:58, right:24, top:36, bottom:60 },
+    xAxis:{ type:'category', data:sup, ...AXIS, axisLabel:{ color:T.dim, fontSize:13, rotate:18 } },
+    yAxis:{ type:'value', name:'不合格率 %', nameTextStyle:{color:T.dim}, max:100, ...AXIS },
+    series:[{ type:'bar', barWidth:'42%', data:srate,
+      itemStyle:{ borderRadius:[4,4,0,0], color:grad(T.mint + 'D9', T.mint + '33') },
+      label:{ show:true, position:'top', color:T.mint, fontSize:13, formatter:'{c}%' } }]
+  });
+}
+
+fetch('/api/stats').then(r => r.json()).then(d => {
+  LAST = d;
+  const s = d.summary;
+  document.getElementById('summary').innerHTML = `
+    <div class="chip"><b>${s.total||0}</b><span>总检测</span></div>
+    <div class="chip ok"><b>${s['合格']||0}</b><span>合格</span></div>
+    <div class="chip bad"><b>${s['不合格']||0}</b><span>不合格</span></div>
+    <div class="chip warn"><b>${s['待复核']||0}</b><span>待复核</span></div>`;
+  draw(d);
+});
+
+window.addEventListener('themechange', () => { if (LAST) draw(LAST); });
+window.addEventListener('resize', () => CHARTS.forEach(id => {
+  const el = document.getElementById(id); const i = echarts.getInstanceByDom(el); if (i) i.resize();
+}));
+</script>
+{% endblock %}

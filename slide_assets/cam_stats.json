@@ -1,0 +1,12 @@
+{
+  "cam_orange.png": {
+    "source": "orange_rotten_00089.jpg",
+    "label": "orange_rotten",
+    "conf": 0.9183
+  },
+  "cam_banana.png": {
+    "source": "banana_fresh_00047.jpg",
+    "label": "banana_fresh",
+    "conf": 1.0
+  }
+}

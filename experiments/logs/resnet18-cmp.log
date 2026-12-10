@@ -1,0 +1,42 @@
+[设备] NVIDIA GeForce RTX 4060 Laptop GPU | torch 2.15.0+cu132 | CUDA 13.2
+[数据] 类别 12：['apple_fresh', 'apple_rotten', 'banana_fresh', 'banana_rotten', 'cucumber_fresh', 'cucumber_rotten', 'orange_fresh', 'orange_rotten', 'potato_fresh', 'potato_rotten', 'tomato_fresh', 'tomato_rotten']
+[数据] 训练集 2111 张
+[数据] 验证集 446 张
+[数据] 每类样本数 [141, 140, 141, 142, 196, 182, 142, 143, 190, 263, 181, 250]，损失权重 [1.248, 1.257, 1.248, 1.239, 0.898, 0.967, 1.239, 1.23, 0.926, 0.669, 0.972, 0.704]
+[01/12] train loss 1.9739 acc 0.3643 | val loss 1.2715 acc 0.6413  *保存 | 35.6s
+[02/12] train loss 1.3955 acc 0.5841 | val loss 0.9816 acc 0.6637  *保存 | 27.1s
+[训练] 第 3 轮解冻主干，lr -> 6.0e-05
+[03/12] train loss 0.6625 acc 0.7911 | val loss 0.2254 acc 0.9148  *保存 | 33.7s
+[04/12] train loss 0.4117 acc 0.8721 | val loss 0.2562 acc 0.9215  *保存 | 23.8s
+[05/12] train loss 0.3057 acc 0.8986 | val loss 0.2425 acc 0.9170 | 21.4s
+[06/12] train loss 0.2536 acc 0.9237 | val loss 0.1814 acc 0.9395  *保存 | 21.2s
+[07/12] train loss 0.1800 acc 0.9469 | val loss 0.2008 acc 0.9417  *保存 | 21.2s
+[08/12] train loss 0.1573 acc 0.9498 | val loss 0.1705 acc 0.9395 | 20.7s
+[09/12] train loss 0.1283 acc 0.9635 | val loss 0.1780 acc 0.9462  *保存 | 20.8s
+[10/12] train loss 0.1250 acc 0.9640 | val loss 0.1829 acc 0.9417 | 20.5s
+[11/12] train loss 0.1260 acc 0.9649 | val loss 0.1721 acc 0.9462 | 20.7s
+[12/12] train loss 0.0960 acc 0.9725 | val loss 0.1716 acc 0.9439 | 21.0s
+
+[完成] 权重：runs\resnet18-cmp\best.pt
+
+[评估] test 集 acc 0.9731
+                 precision    recall  f1-score   support
+
+    apple_fresh     1.0000    0.9667    0.9831        30
+   apple_rotten     0.9091    1.0000    0.9524        30
+   banana_fresh     1.0000    1.0000    1.0000        30
+  banana_rotten     1.0000    1.0000    1.0000        30
+ cucumber_fresh     0.9333    1.0000    0.9655        42
+cucumber_rotten     1.0000    0.9211    0.9589        38
+   orange_fresh     1.0000    1.0000    1.0000        30
+  orange_rotten     1.0000    0.9333    0.9655        30
+   potato_fresh     0.8696    1.0000    0.9302        40
+  potato_rotten     1.0000    0.8909    0.9423        55
+   tomato_fresh     1.0000    1.0000    1.0000        38
+  tomato_rotten     1.0000    1.0000    1.0000        53
+
+       accuracy                         0.9731       446
+      macro avg     0.9760    0.9760    0.9748       446
+   weighted avg     0.9759    0.9731    0.9732       446
+
+[完成] 指标：runs\resnet18-cmp\metrics.json

@@ -1,0 +1,1 @@
+{"classes": ["apple_fresh", "apple_rotten", "banana_fresh", "banana_rotten", "cucumber_fresh", "cucumber_rotten", "orange_fresh", "orange_rotten", "potato_fresh", "potato_rotten", "tomato_fresh", "tomato_rotten"], "arch": "mobilenet_v3_small", "img_size": 224, "resize": 255, "mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225], "ckpt": "mobilenet_v3_small-20261204-scene"}

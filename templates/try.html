@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}快速检测 · 食安慧眼{% endblock %}
+{% block body %}
+<section class="hero">
+  <h1>只想看看这张图<span class="thin">。</span></h1>
+  <p class="sub">不选批次、不留台账，传一张图直接出结论，用来试模型、对样品。</p>
+</section>
+
+{% if not engine_ok %}
+<div class="alert"><b>模型未加载：</b>{{ engine_error }}</div>
+{% endif %}
+
+<div class="grid-2">
+  <div class="card">
+    <h3>照片</h3>
+    <form id="f" class="stack">
+      <input type="hidden" name="mode" value="try">
+      <label>食材照片</label>
+      <div class="drop" id="drop">
+        <input type="file" id="file" name="image" accept="image/*" required>
+        <span class="big">拖拽照片到这里</span>
+        或点击选择文件
+      </div>
+      <img id="preview" class="preview" hidden>
+      <button class="primary" type="submit" {% if not engine_ok %}disabled{% endif %}>直接检测</button>
+      <p class="hint">不上传台账 · 不占用批次 · jpg / png · 单张 ≤ 16MB</p>
+    </form>
+    <p class="hint">要正式留痕、按批次统计的检测，请回到 <a class="link" href="{{ url_for('upload_page') }}">检测页</a>。</p>
+  </div>
+
+  <div class="card">
+    <h3>检测结果</h3>
+    <div id="empty" class="empty">传图后在此显示判定结论、概率分布与 Grad-CAM 注意力热力图</div>
+    <div id="result" hidden>
+      <div class="verdict">
+        <span id="vlabel" class="badge"></span>
+        <div class="conf"><b id="vconf"></b><span>CONFIDENCE</span></div>
+      </div>
+      <div class="meta" id="vmeta"></div>
+      <div class="probars" id="probars"></div>
+      <div class="imgs">
+        <figure><img id="vimg"><figcaption>原图</figcaption></figure>
+        <figure><img id="vcam"><figcaption>Grad-CAM 注意力热力图</figcaption></figure>
+      </div>
+      <p class="hint" id="vnote">本次结果仅供试算，未写入台账。</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const fileInput = document.getElementById('file');
+const FOOD_CN = {{ food_map | tojson }};
+const preview = document.getElementById('preview');
+const drop = document.getElementById('drop');
+drop.addEventListener('click', () => fileInput.click());
+['dragover','dragenter'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('hover'); }));
+['dragleave','drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('hover'); }));
+drop.addEventListener('drop', ev => { if (ev.dataTransfer.files[0]) { fileInput.files = ev.dataTransfer.files; showPreview(); } });
+fileInput.addEventListener('change', showPreview);
+function showPreview(){ const f = fileInput.files[0]; if(!f) return; preview.src = URL.createObjectURL(f); preview.hidden = false; }
+
+document.getElementById('f').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const btn = ev.target.querySelector('button');
+  btn.disabled = true; btn.textContent = '推理中…';
+  const fd = new FormData(ev.target);
+  try {
+    const res = await fetch('/api/try', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || '检测失败');
+    render(data);
+  } catch (e) {
+    alert('检测失败：' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '直接检测';
+  }
+});
+
+function render(d){
+  document.getElementById('empty').hidden = true;
+  document.getElementById('result').hidden = false;
+  const v = document.getElementById('vlabel');
+  v.textContent = `${FOOD_CN[d.food] || d.food} · ${d.state === 'rotten' ? '变质' : (d.state === 'fresh' ? '新鲜' : d.state)}`;
+  v.className = 'badge ' + (d.status === '不合格' ? 'bad' : d.status === '待复核' ? 'warn' : 'ok');
+  const conf = document.getElementById('vconf');
+  conf.textContent = (d.confidence*100).toFixed(2) + '%';
+  conf.className = d.status === '不合格' ? 'bad' : d.status === '待复核' ? 'warn' : 'ok';
+  document.getElementById('vmeta').textContent = `试算 · 未入账 · ${d.status}`;
+  document.getElementById('probars').innerHTML = d.probs.map(p => {
+    const f = (FOOD_CN[p.class.split('_')[0]] || p.class.split('_')[0]);
+    const s = p.class.endsWith('rotten') ? '变质' : (p.class.endsWith('fresh') ? '新鲜' : '');
+    return `<div class="prow"><span>${f}${s ? ' · ' + s : ''}</span><div class="ptrack"><div class="pfill" style="width:${(p.p*100).toFixed(1)}%"></div></div><b>${(p.p*100).toFixed(1)}%</b></div>`;
+  }).join('');
+  document.getElementById('vimg').src = d.image_url;
+  const cam = document.getElementById('vcam');
+  if (d.cam_url) { cam.src = d.cam_url; cam.parentElement.hidden = false; } else { cam.parentElement.hidden = true; }
+}
+</script>
+{% endblock %}

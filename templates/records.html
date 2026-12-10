@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}检测台账 · 食安慧眼{% endblock %}
+{% block body %}
+<div class="page-head">
+  
+  <h2>检测台账<span class="thin">。</span></h2>
+</div>
+
+<div class="chips">
+  <div class="chip"><b>{{ counts.total }}</b><span>记录总数</span></div>
+  <div class="chip bad"><b>{{ counts.fail }}</b><span>不合格</span></div>
+  <div class="chip warn"><b>{{ counts.pending }}</b><span>待复核</span></div>
+</div>
+
+<form class="filters" method="get">
+  <select name="food">
+    <option value="">全部食材</option>
+    {% for value, label in foods %}<option value="{{ value }}" {% if args.get('food')==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <select name="status">
+    <option value="">全部状态</option>
+    {% for s in ['合格','不合格','待复核'] %}<option value="{{ s }}" {% if args.get('status')==s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+  </select>
+  <input type="date" name="start" value="{{ args.get('start','') }}">
+  <input type="date" name="end" value="{{ args.get('end','') }}">
+  <button class="primary" type="submit">筛选</button>
+  <a class="ghost-btn" href="{{ url_for('records_page') }}">重置</a>
+</form>
+
+<table class="table">
+  <thead>
+    <tr><th>#</th><th>图片</th><th>批次 / 供应商</th><th>食材</th><th>模型判定</th><th>置信度</th><th>状态</th><th>复核</th><th>时间 / 经手人</th></tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.id }}</td>
+      <td><a href="{{ url_for('media', filename=r.image_path) }}" target="_blank">
+        <img class="thumb" src="{{ url_for('media', filename=r.image_path) }}" alt="">
+      </a></td>
+      <td>{{ r.batch.code }}<br><small>{{ r.batch.supplier }}</small></td>
+      <td>{{ r.food | foodcn }}</td>
+      <td>{{ r.label | labelcn }}</td>
+      <td>{{ '%.1f'|format(r.confidence*100) }}%</td>
+      <td><span class="badge {{ 'bad' if r.status=='不合格' else ('warn' if r.status=='待复核' else 'ok') }}">{{ r.status }}</span></td>
+      <td>
+        {% if r.reviewed_label %}
+          {{ r.reviewed_label }}<br><small>{{ r.reviewer }}</small>
+        {% else %}
+          <form method="post" action="{{ url_for('review', rid=r.id) }}" class="inline">
+            <select name="reviewed_label">
+              <option value="">复核…</option>
+              <option value="{{ r.food }}_fresh">判为新鲜</option>
+              <option value="{{ r.food }}_rotten">判为变质</option>
+            </select>
+            <button class="mini" type="submit">提交</button>
+          </form>
+        {% endif %}
+      </td>
+      <td>{{ r.created_at.strftime('%m-%d %H:%M') }}<br><small>{{ r.operator }}</small></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9" class="empty">没有符合条件的记录</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="hint">最多显示 300 条；需要全量请点右上角「导出」。</p>
+{% endblock %}
