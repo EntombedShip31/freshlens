@@ -2,13 +2,20 @@
 {% block title %}批次检测 · 食安慧眼{% endblock %}
 {% block body %}
 <div class="v3-main">
-  <section class="v3-hero">
-    <span class="v3-eyebrow"><i></i>食堂收货场景，新鲜度辅助判断</span>
-    <h1>这批菜怎么样<br>拍一张就知道</h1>
-    <p>模型给出品类和新鲜度的判断，也会标出它看重了图上哪块地方。结果挂在对应的到货批次上，后面能查回来。</p>
-    <div class="v3-actions">
-      <a class="v3-btn" href="#desk">开始检测</a>
-      <a class="v3-btn line" href="{{ url_for('model_page') }}">了解模型</a>
+  <section class="v3-hero v3-hero-split">
+    <div>
+      <span class="v3-eyebrow"><i></i>食堂收货场景，新鲜度辅助判断</span>
+      <h1>这批菜怎么样<br>拍一张就知道</h1>
+      <p>模型给出品类和新鲜度的判断，也会标出它看重了图上哪块地方。结果挂在对应的到货批次上，后面能查回来。</p>
+      <div class="v3-actions">
+        <a class="v3-btn" href="#desk">开始检测</a>
+        <a class="v3-btn line" href="{{ url_for('model_page') }}">了解模型</a>
+      </div>
+    </div>
+    <div class="v3-hero-figure" aria-hidden="true">
+      <img class="f-apple" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
+      <img class="f-orange" src="{{ url_for('static', filename='img/produce/orange.webp') }}" alt="">
+      <img class="f-cucumber" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
     </div>
   </section>
 
