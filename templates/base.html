@@ -150,16 +150,18 @@
     var target = parseFloat(m[0]);
     var dec = (m[0].split('.')[1] || '').length;
     var t0 = performance.now();
+    var done = false;
+    function settle() { if (!done) { done = true; node.nodeValue = raw; } }
     function tick(now) {
-      var p = Math.min(1, (now - t0) / 900);
+      if (done) return;
+      var p = Math.min(1, Math.max(0, (now - t0) / 900));
       var v = target * (1 - Math.pow(1 - p, 3));
       node.nodeValue = raw.replace(m[0], v.toFixed(dec));
-      if (p < 1) requestAnimationFrame(tick);
-      else node.nodeValue = raw;
+      if (p < 1) requestAnimationFrame(tick); else settle();
     }
     requestAnimationFrame(tick);
-    // 兜底：rAF 被节流或标签页在后台时，1.2 秒后直接落到终值
-    setTimeout(function () { node.nodeValue = raw; }, 1200);
+    // 兜底：rAF 被节流或标签页在后台时，1.4 秒后直接落到终值
+    setTimeout(settle, 1400);
   }
   var nums = document.querySelectorAll('.v3-stat b');
   if ('IntersectionObserver' in window && nums.length) {
