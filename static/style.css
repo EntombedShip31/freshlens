@@ -826,7 +826,9 @@ html[data-theme="dark"] .art-label{color:#B4C9A6}
 .v3-auth-art{position:absolute;right:-120px;bottom:-150px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle at 38% 38%,rgba(48,209,88,.22),rgba(48,209,88,0) 62%);filter:blur(40px)}
 .v3-auth-right{
   display:flex;align-items:center;justify-content:center;padding:48px 32px;
-  background:linear-gradient(104deg,#EEF2EF 0%,#F9FAFA 20%,#FFFFFF 54%,#FFFFFF 100%);
+  background:
+    linear-gradient(90deg,rgba(11,26,20,.13) 0%,rgba(11,26,20,.05) 7%,rgba(255,255,255,0) 16%),
+    linear-gradient(104deg,#F4F7F5 0%,#FBFCFB 30%,#FFFFFF 62%,#FFFFFF 100%);
 }
 .v3-auth-card{width:100%;max-width:372px}
 .v3-note b{color:var(--ink);font-weight:600}
