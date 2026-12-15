@@ -2,14 +2,14 @@
 {% block title %}统计看板 · 食安慧眼{% endblock %}
 {% block body %}
 <div class="app-page stats-page">
-  <section class="subpage-hero stats-hero"><div class="subpage-hero-copy"><span class="section-kicker">QUALITY INTELLIGENCE · 04</span><h1>用数据，<br><span>看见新鲜趋势。</span></h1><p>把每天的检测结果汇总成清晰的质量视图，帮助发现变化、关注异常、安排复核。</p><div class="hero-inline-notes"><span>◷ 近 14 日趋势</span><span>✳ 分类汇总</span><span>⌁ 供应来源观察</span></div></div><div class="stats-art" aria-hidden="true"><div class="stats-ring"></div><div class="stats-ring ring-second"></div><div class="stats-bars"><i style="--bar:42%"></i><i style="--bar:65%"></i><i style="--bar:50%"></i><i style="--bar:83%"></i><i style="--bar:69%"></i><i style="--bar:100%"></i><i style="--bar:76%"></i></div><div class="stats-art-label">FRESHNESS<br>OVERVIEW</div><span class="stats-art-dot dot-one"></span><span class="stats-art-dot dot-two"></span><span class="stats-art-dot dot-three"></span><div class="stats-art-chip"><i></i> 数据概览</div></div></section>
-  <div class="section-heading"><div><span class="section-kicker">LIVE ANALYTICS</span><h2>质量数据总览</h2></div><a class="section-link" href="{{ url_for('records_page') }}">查看检测台账 <span>→</span></a></div>
+  <section class="subpage-hero stats-hero"><div class="subpage-hero-copy"><h1>质量看板</h1><p>把每天的检测结果汇总成清晰的质量视图，帮助发现变化、关注异常、安排复核。</p><div class="hero-inline-notes"><span>近 14 日趋势</span><span>分类汇总</span><span>供应来源观察</span></div></div><div class="stats-art" aria-hidden="true"><div class="stats-ring"></div><div class="stats-ring ring-second"></div><div class="stats-bars"><i style="--bar:42%"></i><i style="--bar:65%"></i><i style="--bar:50%"></i><i style="--bar:83%"></i><i style="--bar:69%"></i><i style="--bar:100%"></i><i style="--bar:76%"></i></div><span class="stats-art-dot dot-one"></span><span class="stats-art-dot dot-two"></span><span class="stats-art-dot dot-three"></span></div></section>
+  <div class="section-heading"><div><h2>质量数据总览</h2></div><a class="section-link" href="{{ url_for('records_page') }}">查看检测台账 <span>→</span></a></div>
   <div class="chips dashboard-summary" id="summary"><div class="chip"><span class="metric-icon">◌</span><b>—</b><span>汇总加载中</span><small>正在同步检测数据</small></div></div>
   <div class="grid-2 dashboard-grid">
-    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">⌁</span><div><h3>检测量与异常变化</h3><small>近 14 天 · 每日检测与不合格记录</small></div><span class="chart-index">01</span></div><div id="c1" class="chart"></div></div>
-    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">◔</span><div><h3>检测状态分布</h3><small>已记录结果按状态分类</small></div><span class="chart-index">02</span></div><div id="c2" class="chart"></div></div>
-    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">✳</span><div><h3>食材类别质量观察</h3><small>各食材记录中的不合格占比</small></div><span class="chart-index">03</span></div><div id="c3" class="chart"></div></div>
-    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">⌖</span><div><h3>供应来源质量观察</h3><small>按供应商汇总的不合格占比</small></div><span class="chart-index">04</span></div><div id="c4" class="chart"></div></div>
+    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">⌁</span><div><h3>检测量与异常变化</h3><small>近 14 天 · 每日检测与不合格记录</small></div></div><div id="c1" class="chart"></div></div>
+    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">◔</span><div><h3>检测状态分布</h3><small>已记录结果按状态分类</small></div></div><div id="c2" class="chart"></div></div>
+    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">✳</span><div><h3>食材类别质量观察</h3><small>各食材记录中的不合格占比</small></div></div><div id="c3" class="chart"></div></div>
+    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">⌖</span><div><h3>供应来源质量观察</h3><small>按供应商汇总的不合格占比</small></div></div><div id="c4" class="chart"></div></div>
   </div>
   <div class="analytics-footnote"><span class="footnote-mark">i</span><span><b>读数说明</b> 看板按已写入台账的数据统计；占比受各品类与供应商样本量影响，建议结合记录明细共同判断。</span><a href="{{ url_for('records_page') }}">查看明细 →</a></div>
 </div>
@@ -23,14 +23,14 @@ let LAST = null;
 function tokens() {
   const light = document.documentElement.dataset.theme === 'light';
   if (light) return {
-    lime:'#2C7A38', mint:'#12775A', red:'#B3261E', amber:'#8A5A00',
-    dim:'#586159', ink:'#0C0E0C', line:'rgba(12,14,12,.16)', split:'rgba(12,14,12,.08)',
-    tipBg:'#FFFFFF', tipBorder:'rgba(12,14,12,.18)', panel:'#FFFFFF'
+    lime:'#0B7A43', mint:'#3A8F62', red:'#D70015', amber:'#B25000',
+    dim:'#6E6E73', ink:'#1D1D1F', line:'rgba(0,0,0,.16)', split:'rgba(0,0,0,.07)',
+    tipBg:'#FFFFFF', tipBorder:'rgba(0,0,0,.16)', panel:'#FFFFFF'
   };
   return {
-    lime:'#C8F94E', mint:'#5AE6B0', red:'#FF6B5E', amber:'#FFC24B',
-    dim:'#93A098', ink:'#EAF0E9', line:'#2C332E', split:'rgba(255,255,255,.06)',
-    tipBg:'#121614', tipBorder:'rgba(255,255,255,.14)', panel:'#0D100E'
+    lime:'#30D158', mint:'#6EE787', red:'#FF453A', amber:'#FF9F0A',
+    dim:'#A1A1A6', ink:'#F5F5F7', line:'rgba(255,255,255,.18)', split:'rgba(255,255,255,.07)',
+    tipBg:'#111113', tipBorder:'rgba(255,255,255,.16)', panel:'#111113'
   };
 }
 
@@ -71,11 +71,11 @@ function draw(d) {
     ...BASE,
     color:[T.lime, T.red, T.amber],
     legend:{ bottom:2, left:'center', itemWidth:12, itemHeight:12, textStyle:{ color:T.dim, fontSize:13 } },
-    series:[{ type:'pie', radius:['48%','72%'], center:['50%','46%'],
+    series:[{ type:'pie', radius:['44%','66%'], center:['50%','48%'],
       data:d.status.map(s => ({ ...s, itemStyle:{ color: ({'合格':T.lime,'不合格':T.red,'待复核':T.amber})[s.name] || T.mint } })),
       itemStyle:{ borderColor:T.panel, borderWidth:3 },
       label:{ color:T.ink, fontSize:14, formatter:'{b} {d}%' },
-      labelLine:{ lineStyle:{ color:T.split } } }]
+      labelLine:{ length:8, length2:10, lineStyle:{ color:T.split } } }]
   });
 
   const foods = d.food.map(x => x.food_cn || x.food);

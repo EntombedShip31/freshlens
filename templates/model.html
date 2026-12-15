@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}模型说明 · 食安慧眼{% endblock %}
+{% block body %}
+
+<div class="v3-dark">
+  <div class="v3-dark-in">
+    <section class="v3-hero-dark">
+      <span class="v3-eyebrow" style="color:#30D158"><i style="background:#30D158"></i>模型说明</span>
+      <h1>一个 6 MB 的模型，<br>在手机大小的算力上<em>判断新鲜度</em>。</h1>
+      <p>食安慧眼用 MobileNetV3-Small 做 12 类果蔬新鲜度分类，导出为 ONNX 后在普通 CPU 上单张推理约 5 毫秒。下面是它的数据、训练方式和真实测试成绩。</p>
+    </section>
+
+    <div class="v3-stats" data-reveal>
+      <div class="v3-stat"><b>95.74<small>%</small></b><span>测试集准确率</span></div>
+      <div class="v3-stat"><b>1.5<small>M</small></b><span>模型参数量</span></div>
+      <div class="v3-stat"><b>6.0<small>MB</small></b><span>ONNX 权重体积</span></div>
+      <div class="v3-stat"><b>4.98<small>ms</small></b><span>单张推理耗时</span></div>
+    </div>
+
+    <section class="v3-sec" style="padding:72px 0 96px">
+      <div class="v3-sec-head">
+        <div>
+          <h2>数据集</h2>
+          <p>6 种常见食堂食材，每种分新鲜与变质两类，共 12 类、3003 张 256×256 图像。</p>
+        </div>
+      </div>
+
+      <div class="v3-grid-2" data-reveal>
+        <div class="v3-card">
+          <h3>规模与划分</h3>
+          <p class="sub">按 7 : 1.5 : 1.5 分层切分，类别比例在三份中保持一致。</p>
+          <table class="v3-table">
+            <thead><tr><th>划分</th><th>图像数</th><th>用途</th></tr></thead>
+            <tbody>
+              <tr><td>训练集</td><td class="num">2111</td><td>参数学习</td></tr>
+              <tr><td>验证集</td><td class="num">446</td><td>调参、早停</td></tr>
+              <tr><td>测试集</td><td class="num">446</td><td>只在最终评估使用</td></tr>
+            </tbody>
+          </table>
+          <p style="font-size:13px;line-height:1.7;margin:16px 0 0;color:#86868B">提升分辨率到 256 保留果面纹理细节，训练时随机裁剪到 224 并做水平翻转与颜色抖动。类别不均衡比 1.86，用加权交叉熵处理。</p>
+        </div>
+
+        <div class="v3-card">
+          <h3>各类样本量</h3>
+          <p class="sub">训练集每类 140–263 张，全部来自公开数据集。</p>
+          <div class="v3-meter"><div class="top"><span>土豆 · 变质</span><b>263</b></div><div class="track"><div class="fill" data-w="100"></div></div></div>
+          <div class="v3-meter"><div class="top"><span>番茄 · 变质</span><b>250</b></div><div class="track"><div class="fill" data-w="95"></div></div></div>
+          <div class="v3-meter"><div class="top"><span>黄瓜 · 新鲜</span><b>196</b></div><div class="track"><div class="fill" data-w="75"></div></div></div>
+          <div class="v3-meter"><div class="top"><span>土豆 · 新鲜</span><b>190</b></div><div class="track"><div class="fill" data-w="72"></div></div></div>
+          <div class="v3-meter"><div class="top"><span>苹果 · 新鲜</span><b>141</b></div><div class="track"><div class="fill" data-w="54"></div></div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="v3-main">
+  <section class="v3-sec" style="padding-top:80px">
+    <div class="v3-sec-head">
+      <div>
+        <h2>四个模型，同一份测试集</h2>
+        <p>两个深度模型与两个传统机器学习模型，在同一划分上训练与评估。</p>
+      </div>
+    </div>
+
+    <div class="v3-card" style="padding:8px 4px" data-reveal>
+      <table class="v3-table">
+        <thead>
+          <tr><th>模型</th><th>准确率</th><th>宏平均 F1</th><th>参数量</th><th>体积</th><th>单张推理</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>ResNet18（迁移学习）</td><td class="num">97.31%</td><td class="num">0.9748</td><td class="num">11.2 M</td><td class="num">42.7 MB</td><td class="num">3.99 ms</td></tr>
+          <tr><td><b>MobileNetV3-Small（部署模型）</b></td><td class="num">95.74%</td><td class="num">0.9600</td><td class="num">1.5 M</td><td class="num">6.0 MB</td><td class="num">4.98 ms</td></tr>
+          <tr><td>随机森林</td><td class="num">84.75%</td><td class="num">0.8539</td><td class="num">—</td><td class="num">—</td><td class="num">13.63 ms</td></tr>
+          <tr><td>SVM（RBF 核）</td><td class="num">83.41%</td><td class="num">0.8479</td><td class="num">—</td><td class="num">—</td><td class="num">0.86 ms</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:12.5px;line-height:1.7;color:var(--dim);margin:14px 12px 8px">深度模型为 ONNX Runtime CPU 推理；传统模型为 scikit-learn 预测调用，耗时不含特征提取环节。</p>
+    </div>
+
+    <div class="v3-grid-2" style="margin-top:20px">
+      <div class="v3-card" data-reveal>
+        <h3>为什么部署用小模型</h3>
+        <p class="sub">准确率差 1.57 个百分点，体积差 7 倍。</p>
+        <p style="font-size:15px;line-height:1.75;margin:0">ResNet18 的上限更高，但单机部署要的是「跑得稳、装得下、响应快」。MobileNetV3-Small 把参数量压到 1.5 M、权重压到 6.0 MB，在 1.8 GB 内存的服务器上与 Web 服务共存仍有余量，一次请求的模型耗时不到 5 毫秒。</p>
+      </div>
+      <div class="v3-card" data-reveal data-delay="1">
+        <h3>与传统方法比</h3>
+        <p class="sub">差 11 个百分点以上。</p>
+        <p style="font-size:15px;line-height:1.75;margin:0">随机森林与 RBF-SVM 在同样的图像上只能到 84% 左右，主要错在光照变化与同色系果蔬的混淆。卷积网络靠预训练学到的纹理先验，才把差距拉开。</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="v3-dark" style="margin-top:80px">
+  <div class="v3-dark-in">
+    <section class="v3-sec" style="padding-top:80px">
+      <div class="v3-sec-head">
+        <div>
+          <h2>训练上做对的两件事</h2>
+          <p>预训练权重决定上限，两级门控决定腐烂类的召回。</p>
+        </div>
+      </div>
+
+      <div class="v3-grid-2">
+        <div class="v3-card" data-reveal>
+          <h3>迁移学习：+65.2 个百分点</h3>
+          <p class="sub">相同网络、相同数据、相同轮次，只改是否加载 ImageNet 权重。</p>
+          <div class="v3-meter"><div class="top"><span>从零训练</span><b>30.72%</b></div><div class="track"><div class="fill" data-w="31" style="background:#86868B"></div></div></div>
+          <div class="v3-meter"><div class="top"><span>加载预训练权重</span><b>95.96%</b></div><div class="track"><div class="fill" data-w="96"></div></div></div>
+          <p style="font-size:13px;line-height:1.7;margin:16px 0 0;color:#86868B">3000 张图训不动 1.5 M 参数的网络，从零开始基本停在随机猜测之上一点；预训练把「什么是边缘、纹理、果皮」这部分知识直接带进来。</p>
+        </div>
+
+        <div class="v3-card" data-reveal data-delay="1">
+          <h3>两级门控：腐烂召回 +2.5 个百分点</h3>
+          <p class="sub">先判断新鲜还是变质，再在对应子集里判品类。</p>
+          <div class="v3-meter"><div class="top"><span>单级 12 分类 · 准确率</span><b>95.74%</b></div><div class="track"><div class="fill" data-w="95.74" style="background:#86868B"></div></div></div>
+          <div class="v3-meter"><div class="top"><span>两级门控 · 准确率</span><b>96.86%</b></div><div class="track"><div class="fill" data-w="96.86"></div></div></div>
+          <div class="v3-meter"><div class="top"><span>腐烂类召回 95.74 → 97.03</span><b>97.03%</b></div><div class="track"><div class="fill" data-w="97.03"></div></div></div>
+          <p style="font-size:13px;line-height:1.7;margin:16px 0 0;color:#86868B">对食品安全来说，把变质判成新鲜比反过来严重得多，所以优化目标是腐烂类召回，不是整体准确率。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="v3-sec" style="padding-top:64px">
+      <div class="v3-sec-head">
+        <div>
+          <h2>从训练到上线</h2>
+          <p>这一页的所有数字，都来自仓库里可复现的训练与评估脚本。</p>
+        </div>
+      </div>
+      <div class="v3-timeline">
+        <div class="v3-tl" data-reveal><b>数据准备</b><p>公开数据集解压后按类别整理，分层切分训练 / 验证 / 测试，脚本固定随机种子。</p></div>
+        <div class="v3-tl" data-reveal><b>训练</b><p>PyTorch 训练 MobileNetV3-Small 与 ResNet18，余弦退火学习率、早停、类别加权。</p></div>
+        <div class="v3-tl" data-reveal><b>评估</b><p>在独立测试集上计算准确率、宏平均 F1 与混淆矩阵，结果写入实验记录。</p></div>
+        <div class="v3-tl" data-reveal><b>导出</b><p>TorchScript 追踪后转 ONNX，关掉多余算子，权重从 6.5 MB 压到 6.0 MB。</p></div>
+        <div class="v3-tl" data-reveal><b>服务</b><p>Flask + gunicorn 部署，推理走 ONNX Runtime，单进程多线程，模型常驻内存。</p></div>
+      </div>
+    </section>
+
+    <section class="v3-sec" style="padding:64px 0 96px">
+      <div class="v3-sec-head">
+        <div>
+          <h2>它做不到什么</h2>
+          <p>写清楚边界，比夸大效果有用。</p>
+        </div>
+      </div>
+      <div class="v3-grid-2">
+        <div class="v3-card" data-reveal>
+          <h3>只在 6 种食材上验证过</h3>
+          <p style="font-size:14px;line-height:1.75;margin:0;color:#86868B">苹果、香蕉、黄瓜、橙子、土豆、番茄。换成叶菜、肉类、水产，模型没有对应类别，输出不可信。</p>
+        </div>
+        <div class="v3-card" data-reveal data-delay="1">
+          <h3>只回答「新鲜 / 变质」</h3>
+          <p style="font-size:14px;line-height:1.75;margin:0;color:#86868B">不做腐烂程度分级，也给不出剩余货架期。轻度机械损伤容易被判成变质，需要人工复核。</p>
+        </div>
+        <div class="v3-card" data-reveal>
+          <h3>对拍摄条件敏感</h3>
+          <p style="font-size:14px;line-height:1.75;margin:0;color:#86868B">强逆光、偏色、严重遮挡都会让置信度下降。系统把低置信度样本标为待复核，而不是硬给结论。</p>
+        </div>
+        <div class="v3-card" data-reveal data-delay="1">
+          <h3>热力图不是证据</h3>
+          <p style="font-size:14px;line-height:1.75;margin:0;color:#86868B">Grad-CAM 显示的是模型输出对哪些像素敏感，可以帮助判断它有没有看错地方，但不能当作判断依据本身。</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var fills = document.querySelectorAll('.v3-meter .fill');
+  if (!('IntersectionObserver' in window)) {
+    fills.forEach(function (f) { f.style.width = f.dataset.w + '%'; });
+    return;
+  }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      if (en.isIntersecting) {
+        var el = en.target;
+        setTimeout(function () { el.style.width = el.dataset.w + '%'; }, 80);
+        io.unobserve(el);
+      }
+    });
+  }, { threshold: 0.3 });
+  fills.forEach(function (f) { io.observe(f); });
+})();
+</script>
+{% endblock %}

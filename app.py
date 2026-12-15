@@ -42,6 +42,8 @@ BATCH_CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$")
 
 # 公网演示模式：免登录，所有人以「访客」身份留痕（SHIAN_PUBLIC=1）
 PUBLIC_MODE = os.environ.get("SHIAN_PUBLIC") == "1"
+# 演示登录：任意用户名密码都能进，未注册的用户名自动建号（SHIAN_DEMO_LOGIN=0 可关闭）
+DEMO_LOGIN = os.environ.get("SHIAN_DEMO_LOGIN", "1") == "1"
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "shian-dev-secret")
@@ -188,29 +190,75 @@ def filter_records(q):
 
 
 # ---------------------------------------------------------------- 页面
+def _enter(user: "User", next_url: str = "") -> "redirect":
+    """写会话并安全跳转，挡住 //evil.com 之类的开放重定向。"""
+    session.clear()
+    session.permanent = True
+    session.update(uid=user.id, username=user.username, role=user.role)
+    parsed = urlsplit(next_url)
+    if (parsed.scheme or parsed.netloc or not next_url.startswith("/")
+            or next_url.startswith("//") or "\\" in next_url):
+        next_url = url_for("upload_page")
+    return redirect(next_url)
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    if PUBLIC_MODE:
-        return redirect(url_for("upload_page"))
     if request.method == "POST":
-        u = User.query.filter_by(username=request.form.get("username", "").strip()).first()
-        if u and check_password_hash(u.password_hash, request.form.get("password", "")):
-            session.clear()
-            session.permanent = True
-            session.update(uid=u.id, username=u.username, role=u.role)
-            next_url = request.args.get("next", "")
-            parsed_next = urlsplit(next_url)
-            if parsed_next.scheme or parsed_next.netloc or not next_url.startswith("/") or next_url.startswith("//") or "\\" in next_url:
-                next_url = url_for("upload_page")
-            return redirect(next_url)
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        if not username:
+            return render_template("login.html", error="请输入用户名")
+        user = User.query.filter_by(username=username).first()
+        ok = bool(user and check_password_hash(user.password_hash, password))
+        # 演示环境：密码不对也放行，未注册的用户名当场建号
+        if not ok and DEMO_LOGIN:
+            if user is None:
+                user = User(username=username,
+                            password_hash=generate_password_hash(password or "demo"),
+                            role="检验员")
+                db.session.add(user)
+                db.session.commit()
+            ok = True
+        if ok:
+            return _enter(user, request.args.get("next", ""))
         return render_template("login.html", error="用户名或密码不正确")
     return render_template("login.html")
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        confirm = request.form.get("password2", "")
+        if not 2 <= len(username) <= 32:
+            return render_template("register.html", error="用户名长度需要在 2 到 32 个字符之间")
+        if len(password) < 4:
+            return render_template("register.html", error="密码至少 4 位")
+        if password != confirm:
+            return render_template("register.html", error="两次输入的密码不一致")
+        if User.query.filter_by(username=username).first():
+            return render_template("register.html", error="这个用户名已被占用，换一个试试")
+        user = User(username=username,
+                    password_hash=generate_password_hash(password),
+                    role="检验员")
+        db.session.add(user)
+        db.session.commit()
+        return _enter(user)
+    return render_template("register.html")
 
 
 @app.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     return redirect(url_for("login"))
+
+
+@app.route("/model")
+def model_page():
+    """模型说明页：不需要登录，方便外部访问者了解做法与效果。"""
+    return render_template("model.html")
 
 
 @app.route("/")

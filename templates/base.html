@@ -14,87 +14,160 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<header class="topbar">
-  <a class="brand" href="{{ url_for('upload_page') }}"><span class="brand-seal" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M20 4 23.6 9.5l6.6-.9.9 6.6 5.5 3.6-3.5 5.6.9 6.6-6.6.9-3.6 5.5-5.6-3.5-6.6.9-.9-6.6-5.5-3.6 3.5-5.6-.9-6.6 6.6-.9L17 6.5 20 4Z"/><path d="M12 22c7.5.3 12.8-3.2 16-10-.6 9.6-4.8 15.5-13.3 16.8M14 27l6-9"/></svg></span><span>食安慧眼<small>FRESHNESS · FOOD QUALITY</small></span></a>
-  <nav>
+<header class="v3-top">
+  <a class="v3-brand" href="{{ url_for('upload_page') }}"><i></i>食安慧眼</a>
+  <nav class="v3-nav">
     {% if session.uid %}
-      <a href="{{ url_for('upload_page') }}" {% if request.endpoint == 'upload_page' %}class="on"{% endif %}>检测</a>
-      <a href="{{ url_for('try_page') }}" {% if request.endpoint == 'try_page' %}class="on"{% endif %}>快测</a>
-      <a href="{{ url_for('records_page') }}" {% if request.endpoint in ['records_page','review'] %}class="on"{% endif %}>台账</a>
-      <a href="{{ url_for('stats_page') }}" {% if request.endpoint == 'stats_page' %}class="on"{% endif %}>看板</a>
-      <a href="{{ url_for('records_csv') }}">导出</a>
-      <span class="who">{{ session.username }}</span>
-      {% if not public_mode %}<form class="logout-form" method="post" action="{{ url_for('logout') }}"><button class="ghost" type="submit">退出</button></form>{% endif %}
+      <a href="{{ url_for('upload_page') }}" class="{% if request.endpoint == 'upload_page' %}on{% endif %}">检测</a>
+      <a href="{{ url_for('try_page') }}" class="{% if request.endpoint == 'try_page' %}on{% endif %}">试算</a>
+      <a href="{{ url_for('records_page') }}" class="{% if request.endpoint in ['records_page','review'] %}on{% endif %}">台账</a>
+      <a href="{{ url_for('stats_page') }}" class="{% if request.endpoint == 'stats_page' %}on{% endif %}">看板</a>
+      <a href="{{ url_for('model_page') }}" class="{% if request.endpoint == 'model_page' %}on{% endif %}">模型</a>
     {% endif %}
-    <button class="theme-btn" id="themeBtn" type="button" aria-label="切换配色"></button>
   </nav>
+  <div class="v3-right">
+    {% if session.uid %}
+      <span class="v3-user">{{ session.username }}</span>
+      <button class="v3-pill-btn" data-export="{{ url_for('records_csv') }}" type="button">导出</button>
+      {% if not public_mode %}
+      <form method="post" action="{{ url_for('logout') }}" style="margin:0">
+        <button class="v3-link-btn" type="submit">退出</button>
+      </form>
+      {% endif %}
+    {% else %}
+      {% if request.endpoint != 'login' and request.endpoint != 'register' %}
+      <a class="v3-btn sm" href="{{ url_for('login') }}">登录</a>
+      {% endif %}
+    {% endif %}
+    <button class="v3-icon-btn" id="themeBtn" type="button" aria-label="切换深浅色">☾</button>
+  </div>
 </header>
+
 <main>
   {% block body %}{% endblock %}
 </main>
-<footer class="site-footer">
-  <div class="footer-main">
-    <div class="footer-column footer-about">
-      <a class="footer-brand" href="{{ url_for('upload_page') }}"><span class="brand-seal" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M20 4 23.6 9.5l6.6-.9.9 6.6 5.5 3.6-3.5 5.6.9 6.6-6.6.9-3.6 5.5-5.6-3.5-6.6.9-.9-6.6-5.5-3.6 3.5-5.6-.9-6.6 6.6-.9L17 6.5 20 4Z"/><path d="M12 22c7.5.3 12.8-3.2 16-10-.6 9.6-4.8 15.5-13.3 16.8M14 27l6-9"/></svg></span><span>食安慧眼<small>把新鲜看得更清楚</small></span></a>
-      <p>面向食材收货与日常巡检的智能辅助工具，让每一次观察都有迹可循。</p>
-      <span class="footer-project-tag"><i></i> 课程设计 · 食品新鲜度识别</span>
+
+<footer class="v3-foot">
+  <div class="v3-foot-in">
+    <div>
+      <div class="v3-foot-brand"><i></i>食安慧眼</div>
+      <p class="v3-foot-note">面向食堂收货与日常巡检的食材新鲜度辅助判断工具。识别结果仅供参考，食材验收仍需结合现场观察与食品安全规范。</p>
     </div>
-    <div class="footer-column">
-      <h3>工作台导航 <span>EXPLORE</span></h3>
-      <a href="{{ url_for('upload_page') }}">批次检测 <span>→</span></a>
-      <a href="{{ url_for('try_page') }}">快速试算 <span>→</span></a>
-      <a href="{{ url_for('records_page') }}">检测台账 <span>→</span></a>
-      <a href="{{ url_for('stats_page') }}">质量看板 <span>→</span></a>
-      <a href="{{ url_for('records_csv') }}">记录导出 <span>→</span></a>
-    </div>
-    <div class="footer-column">
-      <h3>使用说明 <span>GUIDELINES</span></h3>
-      <a href="{{ url_for('upload_page') }}">如何开始检测</a>
-      <a href="{{ url_for('records_page') }}">人工复核与记录</a>
-      <a href="{{ url_for('stats_page') }}">统计口径说明</a>
-      <a href="{{ url_for('try_page') }}">快速试算说明</a>
-      <p class="footer-small-note">识别结果为辅助建议；请结合现场观察与食品安全规范进行判断。</p>
-    </div>
-    <div class="footer-column footer-contact">
-      <h3>项目联系 <span>CONTACT</span></h3>
-      <p>课程项目交流与演示反馈</p>
-      <a class="contact-address" href="mailto:foodlens@example.com">foodlens@example.com</a>
-      <p>工作日 09:00 — 18:00<br>中国 · 食安慧眼课程设计组</p>
-      <span class="footer-contact-chip"><i></i> 演示环境 · 本地数据</span>
-    </div>
-    <div class="footer-qr-column">
-      <div class="footer-qr" aria-label="食安慧眼项目标识图案">
-        <svg viewBox="0 0 116 116" role="img" aria-label="食安慧眼装饰标识"><rect width="116" height="116" rx="9" fill="white"/><path fill="#174B39" d="M8 8h32v32H8zm6 6v20h20V14zm5 5h10v10H19zM76 8h32v32H76zm6 6v20h20V14zm5 5h10v10H87zM8 76h32v32H8zm6 6v20h20V82zm5 5h10v10H19zM48 8h8v8h-8zm12 0h8v16h-8zm-12 16h8v8h-8zm8 8h12v8H56zm-8 12h8v8h-8zm12 0h8v16h-8zm16 0h8v8h-8zm12 0h8v12h-8zm12 0h8v8h-8zM44 60h12v8H44zm16-4h8v12h-8zm12 8h8v12h-8zm12-8h8v8h-8zm12 4h12v8H96zM44 76h8v16h-8zm12 0h12v8H56zm16 8h8v12h-8zm12-4h8v12h-8zm12 8h12v8H96zm-36 8h8v12h-8zm16 8h8v8h-8zm16-8h8v8h-8z"/><rect x="43" y="43" width="30" height="30" rx="8" fill="#E8F0DC"/><path d="M58 48c3 6 7 8 11 8-1 8-4 12-11 15-7-3-10-7-11-15 4 0 8-2 11-8Z" fill="#3F8D62"/><path d="M52 62c4 0 7-2 10-6-1 6-4 9-10 10" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>
-        <span>FOOD<br>FRESH</span>
+    <div class="v3-foot-meta">
+      课程设计 · 2026
+      <div class="v3-foot-links">
+        <a href="{{ url_for('upload_page') }}">检测</a>
+        <a href="{{ url_for('records_page') }}">台账</a>
+        <a href="{{ url_for('stats_page') }}">看板</a>
+        <a href="{{ url_for('model_page') }}">模型说明</a>
       </div>
-      <b>食安慧眼 · 项目标识</b><small>人眼观察 · 智能辅助</small>
     </div>
-  </div>
-  <div class="footer-legal">
-    <p>© 2026 食安慧眼课程设计项目 · 保留所有权利</p>
-    <p>模型输出仅供辅助参考，不替代人工验收、实验室检测或专业食品安全意见。</p>
-    <div class="footer-badges" aria-label="项目声明"><span><i>✓</i> 人工参与复核</span><span><i>⌂</i> 演示数据说明</span><span><i>◈</i> 隐私与数据使用</span><span><i>◎</i> 无障碍浏览</span></div>
   </div>
 </footer>
+
+<div class="v3-mask" id="exportMask" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <div class="v3-dlg">
+    <h3 id="exportTitle">导出检测台账</h3>
+    <p>将把当前全部检测记录导出为 CSV 文件，可通过 Excel 打开。是否继续？</p>
+    <div class="row">
+      <button class="v3-btn line" id="exportCancel" type="button">取消</button>
+      <button class="v3-btn" id="exportOk" type="button">确认下载</button>
+    </div>
+  </div>
+</div>
+
 <script src="{{ url_for('static', filename='echarts.min.js') }}"></script>
 <script>
 (function () {
-  const KEY = 'shian-theme';
-  const root = document.documentElement;
-  const btn = document.getElementById('themeBtn');
-  if (!btn) return;
+  // 深浅色
+  var KEY = 'shian-theme';
+  var root = document.documentElement;
+  var btn = document.getElementById('themeBtn');
   function paint() {
-    const t = root.dataset.theme;
-    btn.innerHTML = '<span class="ico">' + (t === 'light' ? '☾' : '☀') + '</span>' + (t === 'light' ? '深色' : '浅色');
+    if (!btn) return;
+    btn.textContent = root.dataset.theme === 'light' ? '☾' : '☀';
   }
-  btn.addEventListener('click', function () {
-    const t = root.dataset.theme === 'light' ? 'dark' : 'light';
-    root.dataset.theme = t;
-    try { localStorage.setItem(KEY, t); } catch (e) {}
+  if (btn) {
+    btn.addEventListener('click', function () {
+      var t = root.dataset.theme === 'light' ? 'dark' : 'light';
+      root.dataset.theme = t;
+      try { localStorage.setItem(KEY, t); } catch (e) {}
+      paint();
+      window.dispatchEvent(new CustomEvent('themechange', { detail: t }));
+    });
     paint();
-    window.dispatchEvent(new CustomEvent('themechange', { detail: t }));
+  }
+
+  // 导出确认
+  var mask = document.getElementById('exportMask');
+  var okBtn = document.getElementById('exportOk');
+  var cancelBtn = document.getElementById('exportCancel');
+  var exportUrl = "{{ url_for('records_csv') }}";
+  function closeDlg() { if (mask) mask.classList.remove('on'); }
+  document.querySelectorAll('[data-export]').forEach(function (t) {
+    t.addEventListener('click', function (e) {
+      e.preventDefault();
+      exportUrl = t.dataset.export || exportUrl;
+      if (mask) mask.classList.add('on');
+    });
   });
-  paint();
+  if (cancelBtn) cancelBtn.addEventListener('click', closeDlg);
+  if (mask) mask.addEventListener('click', function (e) { if (e.target === mask) closeDlg(); });
+  if (okBtn) okBtn.addEventListener('click', function () {
+    closeDlg();
+    window.location.href = exportUrl;
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDlg(); });
+
+  // 滚动显现
+  var items = document.querySelectorAll('[data-reveal]');
+  if ('IntersectionObserver' in window && items.length) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    items.forEach(function (el) { io.observe(el); });
+  } else {
+    items.forEach(function (el) { el.classList.add('in'); });
+  }
+
+  // 顶栏滚动阴影
+  var top = document.querySelector('.v3-top');
+  if (top) {
+    var onScroll = function () { top.classList.toggle('is-scrolled', window.scrollY > 8); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+
+  // 指标数字滚动
+  function animateNumber(el) {
+    var node = el.firstChild;
+    if (!node || node.nodeType !== 3) return;
+    var raw = node.nodeValue;
+    var m = raw.match(/\d+(?:\.\d+)?/);
+    if (!m) return;
+    var target = parseFloat(m[0]);
+    var dec = (m[0].split('.')[1] || '').length;
+    var t0 = performance.now();
+    function tick(now) {
+      var p = Math.min(1, (now - t0) / 900);
+      var v = target * (1 - Math.pow(1 - p, 3));
+      node.nodeValue = raw.replace(m[0], v.toFixed(dec));
+      if (p < 1) requestAnimationFrame(tick);
+      else node.nodeValue = raw;
+    }
+    requestAnimationFrame(tick);
+    // 兜底：rAF 被节流或标签页在后台时，1.2 秒后直接落到终值
+    setTimeout(function () { node.nodeValue = raw; }, 1200);
+  }
+  var nums = document.querySelectorAll('.v3-stat b');
+  if ('IntersectionObserver' in window && nums.length) {
+    var io2 = new IntersectionObserver(function (es) {
+      es.forEach(function (en) { if (en.isIntersecting) { animateNumber(en.target); io2.unobserve(en.target); } });
+    }, { threshold: 0.5 });
+    nums.forEach(function (n) { io2.observe(n); });
+  }
 })();
 </script>
 {% block scripts %}{% endblock %}

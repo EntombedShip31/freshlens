@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}注册 · 食安慧眼{% endblock %}
+{% block body %}
+<section class="v3-auth">
+  <div class="v3-auth-left">
+    <a class="v3-brand" style="color:#F5F5F7" href="{{ url_for('upload_page') }}"><i style="background:#30D158"></i>食安慧眼</a>
+    <div>
+      <h1>开一个<br><em>工作台账号</em>。</h1>
+      <p>注册后即可创建到货批次、上传食材照片，并把每次检测结果沉淀到台账里。</p>
+      <div class="v3-auth-points">
+        <div><span>01</span>一个账号管理全部检测记录</div>
+        <div><span>02</span>支持按食材、状态、日期筛选</div>
+        <div><span>03</span>记录可导出为 CSV 归档</div>
+      </div>
+    </div>
+    <div class="v3-auth-art" aria-hidden="true"></div>
+  </div>
+  <div class="v3-auth-right">
+    <div class="v3-auth-card">
+      <h2>注册</h2>
+      <p class="sub">填写用户名和密码即可创建账号。</p>
+      {% if error %}<div class="v3-err">{{ error }}</div>{% endif %}
+      <form method="post">
+        <div class="v3-field">
+          <label for="username">用户名</label>
+          <input id="username" name="username" required autofocus autocomplete="username" spellcheck="false" maxlength="32">
+        </div>
+        <div class="v3-field">
+          <label for="password">密码</label>
+          <input id="password" name="password" type="password" required autocomplete="new-password" minlength="4">
+        </div>
+        <div class="v3-field">
+          <label for="password2">确认密码</label>
+          <input id="password2" name="password2" type="password" required autocomplete="new-password" minlength="4">
+        </div>
+        <button class="v3-btn" type="submit">创建账号并进入</button>
+      </form>
+      <p class="v3-auth-alt">已经有账号？<a href="{{ url_for('login') }}">直接登录</a></p>
+    </div>
+  </div>
+</section>
+{% endblock %}

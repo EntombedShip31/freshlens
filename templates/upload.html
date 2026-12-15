@@ -1,53 +1,117 @@
 {% extends "base.html" %}
 {% block title %}批次检测 · 食安慧眼{% endblock %}
 {% block body %}
-<div class="app-page upload-page">
-  <section class="home-hero">
-    <div class="home-copy">
-      <div class="eyebrow-pill"><span class="live-dot"></span> FRESHNESS INSPECTION <span>· 实时辅助分析</span></div>
-      <h1>让每一份新鲜，<br><span>都看得见。</span></h1>
-      <p>拍下食材，查看模型辅助判断与关注区域。批次、结果和复核记录，都会留在同一条追溯链路里。</p>
-      <div class="hero-actions"><a class="primary hero-primary" href="#inspection"><span>开始一次检测</span><span>↓</span></a><a class="hero-secondary" href="{{ url_for('stats_page') }}"><span class="secondary-icon">↗</span> 查看质量看板</a></div>
-      <div class="hero-metrics"><div><b>12<span>类</span></b><small>食材新鲜度识别</small></div><i></i><div><b>3<span>步</span></b><small>上传 · 分析 · 追溯</small></div><i></i><div><b>100<span>%</span></b><small>检测记录可查询</small></div></div>
-    </div>
-    <div class="hero-art-panel" aria-hidden="true">
-      <div class="art-label art-label-top"><span>01 / FIELD SCAN</span><span class="art-live"><i></i> LIVE</span></div>
-      <div class="art-radial art-radial-one"></div><div class="art-radial art-radial-two"></div>
-      <div class="produce-sun"></div>
-      <svg class="hero-produce" viewBox="0 0 320 340" fill="none"><defs><linearGradient id="apple" x1="66" y1="88" x2="249" y2="265" gradientUnits="userSpaceOnUse"><stop stop-color="#DDF38A"/><stop offset=".55" stop-color="#88B85B"/><stop offset="1" stop-color="#4B824E"/></linearGradient><linearGradient id="leaf" x1="128" y1="38" x2="198" y2="106" gradientUnits="userSpaceOnUse"><stop stop-color="#8BCB74"/><stop offset="1" stop-color="#326E4B"/></linearGradient><radialGradient id="shine" cx="0" cy="0" r="1" gradientTransform="matrix(79 94 -103 87 110 111)" gradientUnits="userSpaceOnUse"><stop stop-color="#F5FFC9" stop-opacity=".7"/><stop offset="1" stop-color="#F5FFC9" stop-opacity="0"/></radialGradient><filter id="shadow" x="21" y="47" width="301" height="293" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="13"/></filter></defs><ellipse cx="178" cy="291" rx="95" ry="23" fill="#254A36" opacity=".24" filter="url(#shadow)"/><path d="M163 91c-15-40 9-66 45-69-2 32-15 59-45 69Z" fill="url(#leaf)"/><path d="M166 94c15-43 30-54 42-64" stroke="#D5F2A7" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/><path d="M166 94C117 57 76 85 72 136c-38 37-32 111 9 147 37 33 72 1 91 1s55 33 91-2c40-38 41-109 2-146-6-52-54-79-99-42Z" fill="url(#apple)"/><path d="M166 94C117 57 76 85 72 136c-38 37-32 111 9 147 37 33 72 1 91 1s55 33 91-2c40-38 41-109 2-146-6-52-54-79-99-42Z" fill="url(#shine)"/><path d="M89 154c-13 42-6 81 17 105" stroke="#E9F9C4" stroke-opacity=".42" stroke-width="5" stroke-linecap="round"/><path d="M119 112c9-8 20-12 32-12" stroke="#F6FFD9" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"/></svg>
-      <span class="scan-corner corner-a"></span><span class="scan-corner corner-b"></span><span class="scan-corner corner-c"></span><span class="scan-corner corner-d"></span>
-      <div class="art-reading"><span>FRESHNESS INDEX</span><b>98.6<small>%</small></b><span class="reading-line"><i></i></span></div>
-      <div class="art-label art-label-bottom"><span>AI-ASSISTED · HUMAN-REVIEWED</span><span>30° 34′ N</span></div>
-      <div class="orbit-chip"><span>✳</span> 智能识鲜</div>
+<div class="v3-main">
+  <section class="v3-hero">
+    <span class="v3-eyebrow"><i></i>食堂收货 · 新鲜度辅助判断</span>
+    <h1>上传食材照片，<br>看清它的状态。</h1>
+    <p>模型会判断食材品类与新鲜程度，标出它判断依据所在的区域，再把结果记进对应的到货批次，方便事后追溯。</p>
+    <div class="v3-actions">
+      <a class="v3-btn" href="#desk">开始检测</a>
+      <a class="v3-btn line" href="{{ url_for('model_page') }}">了解模型</a>
     </div>
   </section>
 
-  <section class="workflow-strip" aria-label="检测流程"><div class="workflow-heading"><span>从照片开始</span><small>A SIMPLE, TRACEABLE WORKFLOW</small></div><div class="workflow-steps"><div class="workflow-step active"><i>01</i><span><b>拍照上传</b><small>选择批次与食材图像</small></span></div><div class="workflow-connector"></div><div class="workflow-step" id="workflowScan"><i>02</i><span><b>智能分析</b><small>生成类别与关注热图</small></span></div><div class="workflow-connector"></div><div class="workflow-step" id="workflowRecord"><i>03</i><span><b>记录追溯</b><small>保存结果并支持复核</small></span></div></div></section>
-
-  {% if not engine_ok %}<div class="alert"><b>模型暂未就绪</b> {{ engine_error }}<br>页面与台账仍可浏览，请检查模型权重配置。</div>{% endif %}
-  <div class="section-heading" id="inspection"><div><span class="section-kicker">INSPECTION DESK · 01</span><h2>开始一项检测</h2></div><p>先选择到货批次，再上传一张清晰的食材照片。</p></div>
-  <div class="inspection-grid">
-    <section class="card inspection-card">
-      <div class="card-topline"><div class="card-title-icon">↗</div><div><h3>检测信息</h3><p>每条记录都与供应批次关联</p></div><span class="card-step">STEP 01</span></div>
-      {% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}{% for cat, m in msgs %}<div class="alert {{ 'ok' if cat == 'ok' else '' }}">{{ m }}</div>{% endfor %}{% endif %}{% endwith %}
-      <details class="nb"><summary><span>＋</span> 创建新的到货批次</summary><form class="nb-form" method="post" action="{{ url_for('new_batch') }}"><div><label>批次编码</label><input name="code" required maxlength="64" placeholder="BT{{ today | replace('-', '') }}-01"></div><div><label>供应商</label><input name="supplier" required maxlength="64" placeholder="川府菜篮子"></div><div><label>品类</label><select name="food">{% for k, v in food_map.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div><div><label>到货日期</label><input type="date" name="arrival_date" value="{{ today }}" required></div><button class="mini" type="submit">保存批次</button></form></details>
-      <form id="f" class="stack inspection-form">
-        <label for="batchSelect">到货批次 <span class="field-hint">BATCH</span></label>
-        <div class="select-frame"><span class="field-glyph">▤</span><select id="batchSelect" name="batch_id" required {% if not batches %}disabled{% endif %}>{% for b in batches %}<option value="{{ b.id }}" {% if b.id == selected_batch %}selected{% endif %}>{{ b.code }} · {{ b.supplier }} · {{ b.food | foodcn }} · {{ b.arrival_date }}</option>{% else %}<option value="">还没有批次，请先创建</option>{% endfor %}</select></div>
-        <div class="upload-label-row"><label for="file">食材照片</label><span>JPG · PNG · ≤ 16 MB</span></div>
-        <div class="drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入食材照片"><input type="file" id="file" name="image" accept="image/*" required><span class="drop-illustration"><svg viewBox="0 0 52 52" fill="none" aria-hidden="true"><rect x="6" y="10" width="40" height="34" rx="9"/><circle cx="26" cy="27" r="8"/><path d="m17 10 3-5h12l3 5M38 17h.1"/><path d="M9 40 19 29l7 7 5-5 12 10"/></svg></span><span class="big">拖一张照片到这里</span><span class="drop-sub">或点击浏览设备中的图片</span><span class="drop-action">选择照片 <i>＋</i></span><span class="drop-filename" id="fileName">支持手机相机拍摄与本地图片</span><span class="drop-corners"></span></div>
-        <img id="preview" class="preview" alt="食材照片预览" hidden>
-        <button class="primary detect-button" type="submit" {% if not engine_ok or not batches %}disabled{% endif %}><span>开始智能检测</span><span class="button-arrow">↗</span></button>
-        <p class="form-footnote"><span>⌁</span> 置信度低于 {{ '%.0f'|format(threshold*100) }}% 时，系统会标记为待复核。</p>
-      </form>
-    </section>
-    <section class="card result-card" aria-live="polite">
-      <div class="card-topline"><div class="card-title-icon result-icon">◉</div><div><h3>分析结果</h3><p>判定结论与模型关注区域</p></div><span class="result-live"><i></i> READY</span></div>
-      <div id="empty" class="result-empty"><div class="empty-visual"><span class="empty-ring ring-a"></span><span class="empty-ring ring-b"></span><span class="empty-center">✳</span><span class="empty-spark spark-a">✦</span><span class="empty-spark spark-b">·</span></div><b>等待一张食材照片</b><p>上传后，这里会呈现状态判断、置信度分布和模型关注热图。</p><div class="empty-tags"><span>视觉分析</span><span>置信分布</span><span>Grad-CAM</span></div></div>
-      <div id="result" hidden><div class="verdict"><span id="vlabel" class="badge"></span><div class="conf"><b id="vconf"></b><span>MODEL CONFIDENCE</span></div></div><div class="meta" id="vmeta"></div><div class="result-section-label"><span>类别概率分布</span><span>PROBABILITY</span></div><div class="probars" id="probars"></div><div class="result-section-label"><span>图像关注区域</span><span>VISUAL ATTENTION</span></div><div class="imgs"><figure><img id="vimg" alt="检测食材原图"><figcaption><i></i> 上传原图</figcaption></figure><figure><img id="vcam" alt="Grad-CAM模型关注区域"><figcaption><i></i> Grad-CAM 热力图</figcaption></figure></div><p class="hint" id="vnote"></p><a class="link" href="{{ url_for('records_page') }}">打开检测台账 <span>→</span></a></div>
-    </section>
+  <div class="v3-stats" data-reveal>
+    <div class="v3-stat"><b>3003<small>张</small></b><span>标注图像规模</span></div>
+    <div class="v3-stat"><b>12<small>类</small></b><span>果蔬 × 新鲜状态</span></div>
+    <div class="v3-stat"><b>95.74<small>%</small></b><span>测试集准确率</span></div>
+    <div class="v3-stat"><b>4.98<small>ms</small></b><span>单张推理耗时</span></div>
   </div>
-  <section class="trust-ribbon"><span class="trust-mark">✳</span><div><b>模型辅助判断，人工保持在环</b><small>检测结果仅供参考，食材验收仍需结合现场观察与相关规范。</small></div><span class="trust-code">HUMAN REVIEW ALWAYS</span></section>
+
+  {% if not engine_ok %}
+  <div class="v3-err" style="margin-bottom:28px"><b>模型暂未就绪。</b>{% if engine_error %} {{ engine_error }}{% endif %} 页面与台账仍可浏览，请检查模型权重配置。</div>
+  {% endif %}
+
+  <section class="v3-sec" id="desk">
+    <div class="v3-sec-head">
+      <div>
+        <h2>开始一项检测</h2>
+        <p>先选择到货批次，再上传一张食材照片。</p>
+      </div>
+      <a href="{{ url_for('records_page') }}">查看检测台账 →</a>
+    </div>
+
+    <div class="v3-desk">
+      <div class="v3-card">
+        <h3>检测信息</h3>
+        <p class="sub">每条结果都会关联到具体的供应批次</p>
+
+        {% with msgs = get_flashed_messages(with_categories=true) %}
+          {% if msgs %}{% for cat, m in msgs %}<div class="{{ 'v3-ok' if cat == 'ok' else 'v3-err' }}">{{ m }}</div>{% endfor %}{% endif %}
+        {% endwith %}
+
+        <details class="v3-details">
+          <summary>＋ 创建新的到货批次</summary>
+          <form class="inner" method="post" action="{{ url_for('new_batch') }}">
+            <div class="v3-field"><label>批次编码</label><input type="text" name="code" required maxlength="64" placeholder="BT{{ today | replace('-', '') }}-01"></div>
+            <div class="v3-field"><label>供应商</label><input type="text" name="supplier" required maxlength="64" placeholder="川府菜篮子"></div>
+            <div class="v3-field"><label>品类</label><select name="food">{% for k, v in food_map.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+            <div class="v3-field"><label>到货日期</label><input type="date" name="arrival_date" value="{{ today }}" required></div>
+            <div class="full"><button class="v3-btn sm" type="submit">保存批次</button></div>
+          </form>
+        </details>
+
+        <form id="f">
+          <div class="v3-field">
+            <label for="batchSelect">到货批次</label>
+            <select id="batchSelect" name="batch_id" required {% if not batches %}disabled{% endif %}>
+              {% for b in batches %}
+              <option value="{{ b.id }}" {% if b.id == selected_batch %}selected{% endif %}>{{ b.code }} · {{ b.supplier }} · {{ b.food | foodcn }} · {{ b.arrival_date }}</option>
+              {% else %}
+              <option value="">还没有批次，请先创建</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="v3-label-row">
+            <b>食材照片</b>
+            <span>JPG · PNG · 不超过 16 MB</span>
+          </div>
+          <div class="v3-drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入食材照片">
+            <input type="file" id="file" name="image" accept="image/*" required>
+            <span class="big">拖一张照片到这里</span>
+            <span class="small">或点击选择设备里的图片</span>
+            <span class="name" id="fileName">支持手机拍摄与本地图片</span>
+          </div>
+          <img id="preview" class="v3-preview" alt="食材照片预览" hidden>
+
+          <button class="v3-btn" type="submit" style="width:100%;margin-top:22px" {% if not engine_ok or not batches %}disabled{% endif %}>开始检测</button>
+          <p style="margin:12px 0 0;font-size:13px;color:var(--muted)">置信度低于 {{ '%.0f'|format(threshold*100) }}% 时，结果会被标记为待复核。</p>
+        </form>
+      </div>
+
+      <div class="v3-card" aria-live="polite">
+        <h3>分析结果</h3>
+        <p class="sub">状态判断、概率分布与模型关注区域</p>
+
+        <div id="empty" class="v3-result-empty">
+          <span class="ring">◎</span>
+          <b>等待一张食材照片</b>
+          <p>上传后这里会显示状态判断、各类别概率和 Grad-CAM 热力图。</p>
+        </div>
+
+        <div id="result" hidden>
+          <div class="v3-verdict">
+            <span id="vlabel" class="v3-badge"></span>
+            <div class="v3-conf"><b id="vconf"></b><span>模型置信度</span></div>
+          </div>
+          <div class="v3-meta" id="vmeta"></div>
+
+          <div class="v3-label-row"><b>各类别概率</b><span>仅显示前 6 项</span></div>
+          <div class="v3-bars" id="probars"></div>
+
+          <div class="v3-label-row"><b>模型关注区域</b><span>Grad-CAM</span></div>
+          <div class="v3-imgs">
+            <figure><img id="vimg" alt="检测食材原图"><figcaption>上传原图</figcaption></figure>
+            <figure><img id="vcam" alt="Grad-CAM 模型关注区域"><figcaption>注意力热力图</figcaption></figure>
+          </div>
+          <p id="vnote" style="font-size:13px;color:var(--muted);line-height:1.7;margin:0"></p>
+          <a class="v3-btn line sm" href="{{ url_for('records_page') }}" style="margin-top:20px">打开检测台账</a>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>
 {% endblock %}
 
@@ -55,17 +119,73 @@
 <script>
 const fileInput = document.getElementById('file');
 const FOOD_CN = {{ food_map | tojson }};
+const STATE_CN = { fresh: '新鲜', rotten: '变质' };
 const preview = document.getElementById('preview');
 const drop = document.getElementById('drop');
-const flow = document.getElementById('flow');
-function showPreview(){const file=fileInput.files[0];if(!file)return;preview.src=URL.createObjectURL(file);preview.hidden=false;document.getElementById('fileName').textContent=file.name;drop.classList.add('has-file');}
-drop.addEventListener('click',event=>{if(event.target!==fileInput)fileInput.click()});
-drop.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();fileInput.click()}});
-['dragover','dragenter'].forEach(type=>drop.addEventListener(type,event=>{event.preventDefault();drop.classList.add('hover')}));
-['dragleave','drop'].forEach(type=>drop.addEventListener(type,event=>{event.preventDefault();drop.classList.remove('hover')}));
-drop.addEventListener('drop',event=>{if(event.dataTransfer.files[0]){fileInput.files=event.dataTransfer.files;showPreview()}});
-fileInput.addEventListener('change',showPreview);
-document.getElementById('f').addEventListener('submit',async event=>{event.preventDefault();const button=event.target.querySelector('.detect-button');button.disabled=true;button.innerHTML='<span class="button-spinner"></span><span>正在分析食材…</span>';document.getElementById('workflowScan').classList.add('is-active');try{const response=await fetch('/api/predict',{method:'POST',body:new FormData(event.target)});const data=await response.json();if(!data.ok)throw new Error(data.error||'检测失败');render(data);document.getElementById('workflowRecord').classList.add('is-active');}catch(error){alert('检测失败：'+error.message)}finally{button.disabled=false;button.innerHTML='<span>开始智能检测</span><span class="button-arrow">↗</span>';document.getElementById('workflowScan').classList.remove('is-active')}});
-function render(data){document.getElementById('empty').hidden=true;document.getElementById('result').hidden=false;const verdict=document.getElementById('vlabel');verdict.textContent=`${FOOD_CN[data.food]||data.food} · ${data.state==='rotten'?'变质':data.state==='fresh'?'新鲜':data.state}`;verdict.className='badge '+(data.status==='不合格'?'bad':data.status==='待复核'?'warn':'ok');const confidence=document.getElementById('vconf');confidence.textContent=(data.confidence*100).toFixed(2)+'%';confidence.className=data.status==='不合格'?'bad':data.status==='待复核'?'warn':'ok';document.getElementById('vmeta').textContent=`${data.batch.code} · ${data.batch.supplier} · 记录 #${data.record_id} · ${data.status}`;document.getElementById('probars').innerHTML=data.probs.map(item=>{const food=FOOD_CN[item.class.split('_')[0]]||item.class.split('_')[0];const state=item.class.endsWith('rotten')?'变质':item.class.endsWith('fresh')?'新鲜':'';return `<div class="prow"><span>${food}${state?' · '+state:''}</span><div class="ptrack"><div class="pfill" style="width:${(item.p*100).toFixed(1)}%"></div></div><b>${(item.p*100).toFixed(1)}%</b></div>`}).join('');document.getElementById('vimg').src=data.image_url;const cam=document.getElementById('vcam');if(data.cam_url){cam.src=data.cam_url;cam.parentElement.hidden=false}else cam.parentElement.hidden=true;document.getElementById('vnote').textContent=data.status==='待复核'?'置信度低于阈值，已标记为待复核，请人工确认后再入库。':'已自动记入台账；仍建议结合实际观察判断。'}
+
+function showPreview() {
+  const file = fileInput.files[0];
+  if (!file) return;
+  preview.src = URL.createObjectURL(file);
+  preview.hidden = false;
+  document.getElementById('fileName').textContent = file.name;
+}
+drop.addEventListener('click', e => { if (e.target !== fileInput) fileInput.click(); });
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+['dragover', 'dragenter'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('hover'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('hover'); }));
+drop.addEventListener('drop', e => { if (e.dataTransfer.files[0]) { fileInput.files = e.dataTransfer.files; showPreview(); } });
+fileInput.addEventListener('change', showPreview);
+
+document.getElementById('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button[type=submit]');
+  const origin = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '正在分析…';
+  try {
+    const res = await fetch('/api/predict', { method: 'POST', body: new FormData(e.target) });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || '检测失败');
+    render(data);
+  } catch (err) {
+    alert('检测失败：' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origin;
+  }
+});
+
+function render(data) {
+  document.getElementById('empty').hidden = true;
+  document.getElementById('result').hidden = false;
+
+  const badge = document.getElementById('vlabel');
+  const stateText = STATE_CN[data.state] || data.state;
+  badge.textContent = (FOOD_CN[data.food] || data.food) + ' · ' + stateText;
+  badge.className = 'v3-badge ' + (data.status === '不合格' ? 'bad' : data.status === '待复核' ? 'warn' : 'ok');
+
+  document.getElementById('vconf').textContent = (data.confidence * 100).toFixed(2) + '%';
+  document.getElementById('vmeta').textContent =
+    data.batch.code + ' · ' + data.batch.supplier + ' · 记录 #' + data.record_id + ' · ' + data.status;
+
+  const top = data.probs.slice().sort((a, b) => b.p - a.p).slice(0, 6);
+  document.getElementById('probars').innerHTML = top.map(item => {
+    const food = FOOD_CN[item.class.split('_')[0]] || item.class.split('_')[0];
+    const st = item.class.endsWith('rotten') ? '变质' : item.class.endsWith('fresh') ? '新鲜' : '';
+    return '<div class="v3-bar"><span>' + food + (st ? ' · ' + st : '') + '</span>' +
+      '<div class="track"><div class="fill" style="width:' + (item.p * 100).toFixed(1) + '%"></div></div>' +
+      '<b>' + (item.p * 100).toFixed(1) + '%</b></div>';
+  }).join('');
+
+  document.getElementById('vimg').src = data.image_url;
+  const cam = document.getElementById('vcam');
+  if (data.cam_url) { cam.src = data.cam_url; cam.parentElement.hidden = false; }
+  else { cam.parentElement.hidden = true; }
+
+  document.getElementById('vnote').textContent = data.status === '待复核'
+    ? '置信度低于阈值，已标记为待复核，请人工确认后再决定是否入库。'
+    : '结果已自动记入台账。判断仅供参考，仍需结合实际观察。';
+}
 </script>
 {% endblock %}
