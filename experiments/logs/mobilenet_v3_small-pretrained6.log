@@ -1,0 +1,36 @@
+[设备] NVIDIA GeForce RTX 4060 Laptop GPU | torch 2.15.0+cu132 | CUDA 13.2
+[数据] 类别 12：['apple_fresh', 'apple_rotten', 'banana_fresh', 'banana_rotten', 'cucumber_fresh', 'cucumber_rotten', 'orange_fresh', 'orange_rotten', 'potato_fresh', 'potato_rotten', 'tomato_fresh', 'tomato_rotten']
+[数据] 训练集 2111 张
+[数据] 验证集 446 张
+[数据] 每类样本数 [141, 140, 141, 142, 196, 182, 142, 143, 190, 263, 181, 250]，损失权重 [1.248, 1.257, 1.248, 1.239, 0.898, 0.967, 1.239, 1.23, 0.926, 0.669, 0.972, 0.704]
+[01/6] train loss 1.2114 acc 0.6078 | val loss 0.5624 acc 0.8363  *保存 | 24.1s
+[02/6] train loss 0.6025 acc 0.7897 | val loss 0.4286 acc 0.8363 | 14.3s
+[训练] 第 3 轮解冻主干，lr -> 6.0e-05
+[03/6] train loss 0.4383 acc 0.8366 | val loss 0.2609 acc 0.9036  *保存 | 47.6s
+[04/6] train loss 0.3459 acc 0.8735 | val loss 0.2065 acc 0.9395  *保存 | 19.8s
+[05/6] train loss 0.2866 acc 0.8977 | val loss 0.1902 acc 0.9350 | 21.7s
+[06/6] train loss 0.2495 acc 0.9128 | val loss 0.1708 acc 0.9462  *保存 | 22.5s
+
+[完成] 权重：runs\mobilenet_v3_small-pretrained6\best.pt
+
+[评估] test 集 acc 0.9596
+                 precision    recall  f1-score   support
+
+    apple_fresh     1.0000    0.9667    0.9831        30
+   apple_rotten     0.9355    0.9667    0.9508        30
+   banana_fresh     1.0000    0.9667    0.9831        30
+  banana_rotten     1.0000    1.0000    1.0000        30
+ cucumber_fresh     0.9333    1.0000    0.9655        42
+cucumber_rotten     1.0000    0.8947    0.9444        38
+   orange_fresh     0.9333    0.9333    0.9333        30
+  orange_rotten     0.9062    0.9667    0.9355        30
+   potato_fresh     0.8636    0.9500    0.9048        40
+  potato_rotten     0.9800    0.8909    0.9333        55
+   tomato_fresh     1.0000    1.0000    1.0000        38
+  tomato_rotten     0.9815    1.0000    0.9907        53
+
+       accuracy                         0.9596       446
+      macro avg     0.9611    0.9613    0.9604       446
+   weighted avg     0.9617    0.9596    0.9597       446
+
+[完成] 指标：runs\mobilenet_v3_small-pretrained6\metrics.json

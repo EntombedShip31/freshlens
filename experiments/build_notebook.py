@@ -140,11 +140,17 @@ torch.manual_seed(SEED)
 
 # 以 notebook 所在目录为项目根；也可用环境变量 SHIAN_ROOT / SHIAN_DATA 覆盖
 ROOT = Path.cwd()
-if not (ROOT / 'train.py').exists():
-    ROOT = Path(r'.')
+for _guess in (ROOT, ROOT.parent, Path(r'D:\桌面\python语言面向对象程序设计作业文件夹\期末课程设计\食安慧眼')):
+    if (_guess / 'train.py').exists():
+        ROOT = _guess
+        break
 sys.path.insert(0, str(ROOT))
 
-DATA_ROOT = Path(os.environ.get('SHIAN_DATA', r'datasets\shian'))
+# 数据根目录：按候选路径挑第一个真实存在的（避免残留环境变量指到相对路径）
+_cands = [Path(r'E:\datasets\shian'), Path(r'D:\datasets\shian'), ROOT / 'datasets' / 'shian']
+if os.environ.get('SHIAN_DATA'):
+    _cands.insert(0, Path(os.environ['SHIAN_DATA']))
+DATA_ROOT = next((c for c in _cands if (c / 'train').is_dir()), _cands[0])
 OUT = ROOT / 'experiments' / 'results'
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -658,7 +664,7 @@ def make_rf(n_estimators=300, max_depth=None):
         ('sel', SelectKBest(f_classif, k=600)),
         ('sc',  StandardScaler()),
         ('clf', RandomForestClassifier(n_estimators=n_estimators, max_depth=max_depth,
-                                       max_features='sqrt', n_jobs=-1, random_state=SEED)),
+                                       max_features='sqrt', n_jobs=1, random_state=SEED)),
     ])
 
 results = {}
@@ -725,14 +731,14 @@ cv = StratifiedKFold(n_splits=3, shuffle=True, random_state=SEED)
 
 t0 = time.time()
 gs_svm = GridSearchCV(make_svm(), {'clf__C': [1, 10, 100], 'clf__gamma': ['scale', 'auto']},
-                      cv=cv, scoring='f1_macro', n_jobs=-1, refit=True)
+                      cv=cv, scoring='f1_macro', n_jobs=1, refit=True)
 gs_svm.fit(X_tr, y_tr)
 print(f'SVM 搜索 {len(gs_svm.cv_results_["params"])} 组 × 3 折，耗时 {time.time() - t0:.1f}s')
 print('最优参数：', gs_svm.best_params_, '｜CV macro-F1 %.4f' % gs_svm.best_score_)
 
 t0 = time.time()
 gs_rf = GridSearchCV(make_rf(), {'clf__n_estimators': [200, 400], 'clf__max_depth': [None, 16]},
-                     cv=cv, scoring='f1_macro', n_jobs=-1, refit=True)
+                     cv=cv, scoring='f1_macro', n_jobs=1, refit=True)
 gs_rf.fit(X_tr, y_tr)
 print(f'RF  搜索 {len(gs_rf.cv_results_["params"])} 组 × 3 折，耗时 {time.time() - t0:.1f}s')
 print('最优参数：', gs_rf.best_params_, '｜CV macro-F1 %.4f' % gs_rf.best_score_)
@@ -977,8 +983,8 @@ import sklearn, skimage, cv2 as _cv2, pandas as _pd
 print('sklearn :', sklearn.__version__, '| scikit-image:', skimage.__version__)
 print('OpenCV  :', _cv2.__version__, '| pandas:', _pd.__version__)
 print('\n复现步骤：')
-print('  1) 准备数据到 datasets\\shian（或用 SHIAN_DATA 环境变量指向别处）')
-print('  2) 若 runs/ 下缺少对比模型：pwsh -File experiments\\run_compare.ps1')
+print('  1) 数据放 E:\\datasets\\shian（或用环境变量 SHIAN_DATA 指向别处）')
+print('  2) 若 runs/ 下缺少对比模型：cmd /c experiments\\run_resnet18.cmd 与 experiments\\run_ablation.cmd')
 print('  3) 从头到尾运行本 notebook')
 """
 )

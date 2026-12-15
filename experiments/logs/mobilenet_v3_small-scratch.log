@@ -1,0 +1,35 @@
+[设备] NVIDIA GeForce RTX 4060 Laptop GPU | torch 2.15.0+cu132 | CUDA 13.2
+[数据] 类别 12：['apple_fresh', 'apple_rotten', 'banana_fresh', 'banana_rotten', 'cucumber_fresh', 'cucumber_rotten', 'orange_fresh', 'orange_rotten', 'potato_fresh', 'potato_rotten', 'tomato_fresh', 'tomato_rotten']
+[数据] 训练集 2111 张
+[数据] 验证集 446 张
+[数据] 每类样本数 [141, 140, 141, 142, 196, 182, 142, 143, 190, 263, 181, 250]，损失权重 [1.248, 1.257, 1.248, 1.239, 0.898, 0.967, 1.239, 1.23, 0.926, 0.669, 0.972, 0.704]
+[01/6] train loss 2.3863 acc 0.1355 | val loss 2.5260 acc 0.0673  *保存 | 40.1s
+[02/6] train loss 2.1835 acc 0.1909 | val loss 2.6994 acc 0.0673 | 15.4s
+[03/6] train loss 2.1090 acc 0.2160 | val loss 2.1562 acc 0.1682  *保存 | 16.9s
+[04/6] train loss 2.0952 acc 0.2184 | val loss 1.8324 acc 0.2758  *保存 | 16.8s
+[05/6] train loss 2.0411 acc 0.2454 | val loss 1.7907 acc 0.3161  *保存 | 14.9s
+[06/6] train loss 2.0269 acc 0.2482 | val loss 1.8108 acc 0.3296  *保存 | 13.6s
+
+[完成] 权重：runs\mobilenet_v3_small-scratch\best.pt
+
+[评估] test 集 acc 0.3072
+                 precision    recall  f1-score   support
+
+    apple_fresh     0.0625    0.0333    0.0435        30
+   apple_rotten     0.1250    0.0333    0.0526        30
+   banana_fresh     0.4259    0.7667    0.5476        30
+  banana_rotten     0.3390    0.6667    0.4494        30
+ cucumber_fresh     0.2763    0.5000    0.3559        42
+cucumber_rotten     0.2258    0.1842    0.2029        38
+   orange_fresh     0.2892    0.8000    0.4248        30
+  orange_rotten     0.1000    0.0667    0.0800        30
+   potato_fresh     0.0000    0.0000    0.0000        40
+  potato_rotten     0.4074    0.4000    0.4037        55
+   tomato_fresh     0.3514    0.3421    0.3467        38
+  tomato_rotten     0.4286    0.0566    0.1000        53
+
+       accuracy                         0.3072       446
+      macro avg     0.2526    0.3208    0.2506       446
+   weighted avg     0.2666    0.3072    0.2495       446
+
+[完成] 指标：runs\mobilenet_v3_small-scratch\metrics.json
