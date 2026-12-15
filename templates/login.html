@@ -1,19 +1,58 @@
 {% extends "base.html" %}
-{% block title %}登录 · 食安慧眼{% endblock %}
+{% block title %}欢迎回来 · 食安慧眼{% endblock %}
 {% block body %}
-<section class="login-wrap">
-  <div class="login-card">
-    
-    <h1>食安慧眼<span class="dot">.</span></h1>
-    {% if error %}<div class="alert">{{ error }}</div>{% endif %}
-    <form method="post">
-      <label>用户名</label>
-      <input name="username" placeholder="admin" autofocus required>
-      <label>密码</label>
-      <input name="password" type="password" placeholder="123456" required>
-      <button class="primary wide" type="submit">登 录</button>
-    </form>
-    <p class="hint">测试账号 admin / 123456</p>
+<section class="login-shell">
+  <div class="login-story">
+    <div class="story-topline"><span class="live-dot"></span> FRESHNESS MONITORING SYSTEM <span class="story-version">DESIGNED FOR BETTER FOOD</span></div>
+    <div class="story-copy">
+      <span class="eyebrow"><span>✳</span> 把每一份新鲜看清楚</span>
+      <h1>好食材，<br><span>值得被认真对待。</span></h1>
+      <p>从一张照片开始，让模型辅助观察食材状态，让每次检测都有据可查。</p>
+      <div class="story-points">
+        <div><span class="point-icon">01</span><span><b>图像智能识别</b><small>常见果蔬新鲜度辅助分析</small></span></div>
+        <div><span class="point-icon">02</span><span><b>批次追踪留痕</b><small>检测记录清晰可查、支持复核</small></span></div>
+        <div><span class="point-icon">03</span><span><b>数据一目了然</b><small>用趋势和统计整理日常工作</small></span></div>
+      </div>
+    </div>
+    <div class="orbit-art" aria-hidden="true">
+      <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div>
+      <div class="fruit fruit-main">🍋</div><div class="fruit fruit-two">🍃</div><div class="fruit fruit-three">✳</div>
+      <span class="orbit-caption">FRESH<br><small>BY NATURE</small></span>
+      <span class="orbit-coordinate">30° 34′ N<br>104° 04′ E</span>
+    </div>
+    <div class="story-bottom"><span>观察 · 判断 · 记录</span><span>一个为日常食材把关的课程设计</span></div>
+  </div>
+  <div class="login-panel-wrap">
+    <div class="login-card">
+      <div class="login-heading"><span class="login-symbol">✳</span><span class="login-step">01 <i>/ 01</i></span></div>
+      <p class="login-eyebrow">YOUR WORKSPACE AWAITS</p>
+      <h2>欢迎回来<span class="dot">.</span></h2>
+      <p class="sub">登录你的工作台，继续守护每一份新鲜。</p>
+      {% if error %}<div class="alert login-error" role="alert"><span>!</span>{{ error }}</div>{% endif %}
+      <form method="post" class="login-form" autocomplete="on">
+        <label for="username">用户名 <span>USERNAME</span></label>
+        <div class="login-input-wrap"><span class="input-symbol" aria-hidden="true">◎</span><input id="username" name="username" placeholder="请输入用户名" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus required></div>
+        <label for="password">登录密码 <span>PASSWORD</span></label>
+        <div class="login-input-wrap"><span class="input-symbol" aria-hidden="true">⌑</span><input id="password" name="password" type="password" placeholder="请输入密码" autocomplete="current-password" required><button type="button" class="password-toggle" id="passwordToggle" aria-label="显示密码" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.3-6.2 9.5-6.2 9.5 6.2 9.5 6.2-3.3 6.2-9.5 6.2S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+        <button class="primary wide login-submit" type="submit"><span>安全登录</span><span class="submit-arrow">→</span></button>
+      </form>
+      <div class="login-secure"><span class="secure-icon">◈</span><span>登录状态安全保护<small>本地课堂演示环境 · 账号仅用于课程体验</small></span><span class="secure-dot"></span></div>
+      <p class="human-note">本系统由人参与设计与复核；识别结果为辅助意见，请结合实际观察判断。</p>
+    </div>
+    <div class="login-footnote"><span>FRESH EYES, SAFER TABLES</span><span>食安慧眼 · 智慧检鲜工作台</span></div>
   </div>
 </section>
+{% endblock %}
+{% block scripts %}
+<script>
+const passwordInput = document.getElementById('password');
+const passwordToggle = document.getElementById('passwordToggle');
+passwordToggle.addEventListener('click', () => {
+  const reveal = passwordInput.type === 'password';
+  passwordInput.type = reveal ? 'text' : 'password';
+  passwordToggle.setAttribute('aria-pressed', String(reveal));
+  passwordToggle.setAttribute('aria-label', reveal ? '隐藏密码' : '显示密码');
+  passwordInput.focus();
+});
+</script>
 {% endblock %}

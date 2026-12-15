@@ -15,6 +15,7 @@ import re
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from flask import (Flask, abort, flash, jsonify, redirect, render_template,
                    request, send_file, session, url_for)
@@ -49,6 +50,10 @@ app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
 )
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE") == "1"
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
 
 db = SQLAlchemy(app)
 
@@ -190,13 +195,19 @@ def login():
     if request.method == "POST":
         u = User.query.filter_by(username=request.form.get("username", "").strip()).first()
         if u and check_password_hash(u.password_hash, request.form.get("password", "")):
+            session.clear()
+            session.permanent = True
             session.update(uid=u.id, username=u.username, role=u.role)
-            return redirect(request.args.get("next") or url_for("upload_page"))
+            next_url = request.args.get("next", "")
+            parsed_next = urlsplit(next_url)
+            if parsed_next.scheme or parsed_next.netloc or not next_url.startswith("/") or next_url.startswith("//") or "\\" in next_url:
+                next_url = url_for("upload_page")
+            return redirect(next_url)
         return render_template("login.html", error="用户名或密码不正确")
     return render_template("login.html")
 
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     return redirect(url_for("login"))

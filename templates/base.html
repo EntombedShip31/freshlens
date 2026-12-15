@@ -15,7 +15,7 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="{{ url_for('upload_page') }}"><span class="mark"></span>食安慧眼</a>
+  <a class="brand" href="{{ url_for('upload_page') }}"><span class="mark"><span></span></span><span>食安慧眼<small>FRESHNESS, IN FOCUS</small></span></a>
   <nav>
     {% if session.uid %}
       <a href="{{ url_for('upload_page') }}" {% if request.endpoint == 'upload_page' %}class="on"{% endif %}>检测</a>
@@ -24,7 +24,7 @@
       <a href="{{ url_for('stats_page') }}" {% if request.endpoint == 'stats_page' %}class="on"{% endif %}>看板</a>
       <a href="{{ url_for('records_csv') }}">导出</a>
       <span class="who">{{ session.username }}</span>
-      {% if not public_mode %}<a href="{{ url_for('logout') }}" class="ghost">退出</a>{% endif %}
+      {% if not public_mode %}<form class="logout-form" method="post" action="{{ url_for('logout') }}"><button class="ghost" type="submit">退出</button></form>{% endif %}
     {% endif %}
     <button class="theme-btn" id="themeBtn" type="button" aria-label="切换配色"></button>
   </nav>
@@ -32,12 +32,20 @@
 <main>
   {% block body %}{% endblock %}
 </main>
+<footer class="site-footer">
+  <div class="footer-inner">
+    <a class="footer-brand" href="{{ url_for('upload_page') }}"><span class="mark"><span></span></span><span>食安慧眼<small>让每一份新鲜，都有迹可循</small></span></a>
+    <div class="footer-note"><span class="footer-kicker">人眼观察 · 模型辅助 · 结果留痕</span><span>识别结果仅供参考，请结合食材外观与实际情况综合判断。</span></div>
+    <span class="footer-year">课程设计 · 2026</span>
+  </div>
+</footer>
 <script src="{{ url_for('static', filename='echarts.min.js') }}"></script>
 <script>
 (function () {
   const KEY = 'shian-theme';
   const root = document.documentElement;
   const btn = document.getElementById('themeBtn');
+  if (!btn) return;
   function paint() {
     const t = root.dataset.theme;
     btn.innerHTML = '<span class="ico">' + (t === 'light' ? '☾' : '☀') + '</span>' + (t === 'light' ? '深色' : '浅色');
