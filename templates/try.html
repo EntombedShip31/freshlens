@@ -2,12 +2,18 @@
 {% block title %}快速试算 · 食安慧眼{% endblock %}
 {% block body %}
 <div class="v3-main">
-  <section class="v3-hero" style="padding-bottom:56px">
-    <span class="v3-eyebrow"><i></i>单张试算，不写入台账</span>
-    <h1>不建批次<br>直接看一张</h1>
-    <p>适合快速确认模型对某张照片的判断。结果只在本页显示，不会关联到货批次，也不会进入正式台账。</p>
-    <div class="v3-actions">
-      <a class="v3-btn line" href="{{ url_for('upload_page') }}">前往批次检测</a>
+  <section class="v3-hero v3-hero-split v3-hero-compact">
+    <div>
+      <span class="v3-eyebrow"><i></i>单张试算，不写入台账</span>
+      <h1>不建批次<br>直接看一张</h1>
+      <p>适合快速确认模型对某张照片的判断。结果只在本页显示，不会关联到货批次，也不会进入正式台账。</p>
+      <div class="v3-actions">
+        <a class="v3-btn line" href="{{ url_for('upload_page') }}">前往批次检测</a>
+      </div>
+    </div>
+    <div class="v3-hero-figure v3-hero-figure-tight" aria-hidden="true">
+      <img class="f-apple" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
+      <img class="f-cucumber" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
     </div>
   </section>
 

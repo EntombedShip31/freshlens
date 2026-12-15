@@ -170,6 +170,58 @@
     }, { threshold: 0.5 });
     nums.forEach(function (n) { io2.observe(n); });
   }
+
+  // 下拉框换成统一的自定义菜单
+  function closeAll(except) {
+    document.querySelectorAll('.v3-select.open').forEach(function (w) {
+      if (w !== except) w.classList.remove('open');
+    });
+  }
+  function buildSelect(sel) {
+    if (sel.dataset.v3 || sel.multiple || sel.disabled) return;
+    sel.dataset.v3 = '1';
+    var wrap = document.createElement('div');
+    wrap.className = 'v3-select';
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'v3-select-btn';
+    btn.innerHTML = '<span></span><i></i>';
+    var menu = document.createElement('div');
+    menu.className = 'v3-select-menu';
+    wrap.appendChild(btn);
+    wrap.appendChild(menu);
+
+    function paint() {
+      var cur = sel.options[sel.selectedIndex];
+      btn.firstChild.textContent = cur ? cur.text : '';
+      menu.innerHTML = '';
+      Array.prototype.forEach.call(sel.options, function (o) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = o.text;
+        if (o.value === sel.value) b.setAttribute('aria-selected', 'true');
+        b.addEventListener('click', function () {
+          sel.value = o.value;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          wrap.classList.remove('open');
+          paint();
+        });
+        menu.appendChild(b);
+      });
+    }
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      closeAll(wrap);
+      wrap.classList.toggle('open');
+    });
+    sel.addEventListener('change', paint);
+    paint();
+  }
+  document.querySelectorAll('select').forEach(buildSelect);
+  document.addEventListener('click', function () { closeAll(null); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
 })();
 </script>
 {% block scripts %}{% endblock %}

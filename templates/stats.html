@@ -2,7 +2,7 @@
 {% block title %}统计看板 · 食安慧眼{% endblock %}
 {% block body %}
 <div class="app-page stats-page">
-  <section class="subpage-hero stats-hero"><div class="subpage-hero-copy"><h1>质量看板</h1><p>把每天的检测结果汇总成清晰的质量视图，帮助发现变化、关注异常、安排复核。</p><div class="hero-inline-notes"><span>近 14 日趋势</span><span>分类汇总</span><span>供应来源观察</span></div></div><div class="stats-art" aria-hidden="true"><div class="stats-ring"></div><div class="stats-ring ring-second"></div><div class="stats-bars"><i style="--bar:42%"></i><i style="--bar:65%"></i><i style="--bar:50%"></i><i style="--bar:83%"></i><i style="--bar:69%"></i><i style="--bar:100%"></i><i style="--bar:76%"></i></div><span class="stats-art-dot dot-one"></span><span class="stats-art-dot dot-two"></span><span class="stats-art-dot dot-three"></span></div></section>
+  <section class="subpage-hero stats-hero"><div class="subpage-hero-copy"><h1>质量看板</h1><p>把每天的检测结果汇总成清晰的质量视图，帮助发现变化、关注异常、安排复核。</p><div class="hero-inline-notes"><span>近 14 日趋势</span><span>分类汇总</span><span>供应来源观察</span></div></div><div class="stats-art" aria-hidden="true"><div class="stats-ring"></div><div class="stats-ring ring-second"></div><div class="stats-bars"><i style="--bar:42%"></i><i style="--bar:65%"></i><i style="--bar:50%"></i><i style="--bar:83%"></i><i style="--bar:69%"></i><i style="--bar:100%"></i><i style="--bar:76%"></i></div><span class="stats-art-dot dot-one"></span><span class="stats-art-dot dot-two"></span><span class="stats-art-dot dot-three"></span><img class="stats-fruit" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt=""></div></section>
   <div class="section-heading"><div><h2>质量数据总览</h2></div><a class="section-link" href="{{ url_for('records_page') }}">查看检测台账 <span>→</span></a></div>
   <div class="chips dashboard-summary" id="summary"><div class="chip"><span class="metric-icon">◌</span><b>—</b><span>汇总加载中</span><small>正在同步检测数据</small></div></div>
   <div class="grid-2 dashboard-grid">
@@ -34,6 +34,13 @@ function tokens() {
   };
 }
 
+const ICON = {
+  list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12.4h16M4 17.8h9"/></svg>',
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.6 4.6L19 7.6"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.4v5.4M12 16.6h.01"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.2v5.1l3.3 2"/></svg>'
+};
+
 function draw(d) {
   const T = tokens();
   CHARTS.forEach(id => { const el = document.getElementById(id); const i = echarts.getInstanceByDom(el); if (i) i.dispose(); });
@@ -57,12 +64,11 @@ function draw(d) {
     ...BASE,
     legend:{ top:6, right:8, itemWidth:14, itemHeight:8, textStyle:{ color:T.dim, fontSize:13 } },
     xAxis:{ type:'category', data:d.trend.days.map(x => x.slice(5)), ...AXIS },
-    yAxis:[{ type:'value', name:'检测量', nameTextStyle:{color:T.dim}, ...AXIS },
-           { type:'value', name:'不合格', nameTextStyle:{color:T.dim}, ...AXIS, splitLine:{show:false} }],
+    yAxis:{ type:'value', minInterval:1, ...AXIS },
     series:[
       { name:'检测量', type:'bar', barWidth:'46%', data:d.trend.total,
         itemStyle:{ borderRadius:[4,4,0,0], color:grad(T.lime + 'E6', T.lime + '40') } },
-      { name:'不合格', type:'line', yAxisIndex:1, data:d.trend.fail, smooth:true, symbol:'circle', symbolSize:6,
+      { name:'不合格', type:'line', data:d.trend.fail, smooth:true, symbol:'circle', symbolSize:6,
         lineStyle:{ width:2, color:T.red }, itemStyle:{ color:T.red } }
     ]
   });
@@ -107,10 +113,10 @@ fetch('/api/stats').then(r => r.json()).then(d => {
   LAST = d;
   const s = d.summary;
   document.getElementById('summary').innerHTML = `
-    <div class="chip"><span class="metric-icon">◌</span><b>${s.total||0}</b><span>总检测</span><small>已写入台账的检测记录</small></div>
-    <div class="chip ok"><span class="metric-icon">✓</span><b>${s['合格']||0}</b><span>合格</span><small>模型判断为新鲜的记录</small></div>
-    <div class="chip bad"><span class="metric-icon">!</span><b>${s['不合格']||0}</b><span>不合格</span><small>建议结合规范处理</small></div>
-    <div class="chip warn"><span class="metric-icon">◷</span><b>${s['待复核']||0}</b><span>待复核</span><small>需要人工进一步确认</small></div>`;
+    <div class="chip"><span class="metric-icon">${ICON.list}</span><b>${s.total||0}</b><span>总检测</span><small>已写入台账的检测记录</small></div>
+    <div class="chip ok"><span class="metric-icon">${ICON.check}</span><b>${s['合格']||0}</b><span>合格</span><small>模型判断为新鲜的记录</small></div>
+    <div class="chip bad"><span class="metric-icon">${ICON.alert}</span><b>${s['不合格']||0}</b><span>不合格</span><small>建议结合规范处理</small></div>
+    <div class="chip warn"><span class="metric-icon">${ICON.clock}</span><b>${s['待复核']||0}</b><span>待复核</span><small>需要人工进一步确认</small></div>`;
   draw(d);
 }).catch(() => {
   document.getElementById('summary').innerHTML = '<div class="alert">暂时无法加载统计数据，请刷新页面后重试。</div>';
