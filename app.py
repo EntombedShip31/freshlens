@@ -42,8 +42,9 @@ BATCH_CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$")
 
 # 公网演示模式：免登录，所有人以「访客」身份留痕（SHIAN_PUBLIC=1）
 PUBLIC_MODE = os.environ.get("SHIAN_PUBLIC") == "1"
-# 演示登录：任意用户名密码都能进，未注册的用户名自动建号（SHIAN_DEMO_LOGIN=0 可关闭）
-DEMO_LOGIN = os.environ.get("SHIAN_DEMO_LOGIN", "1") == "1"
+# 演示账号：只有一个固定账号，密码可用 SHIAN_ADMIN_PASSWORD 覆盖
+ADMIN_USER = "admin"
+ADMIN_PASSWORD = os.environ.get("SHIAN_ADMIN_PASSWORD", "123456")
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "shian-dev-secret")
@@ -207,46 +208,17 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        if not username:
-            return render_template("login.html", error="请输入用户名")
         user = User.query.filter_by(username=username).first()
-        ok = bool(user and check_password_hash(user.password_hash, password))
-        # 演示环境：密码不对也放行，未注册的用户名当场建号
-        if not ok and DEMO_LOGIN:
-            if user is None:
-                user = User(username=username,
-                            password_hash=generate_password_hash(password or "demo"),
-                            role="检验员")
-                db.session.add(user)
-                db.session.commit()
-            ok = True
-        if ok:
+        if user and check_password_hash(user.password_hash, password):
             return _enter(user, request.args.get("next", ""))
-        return render_template("login.html", error="用户名或密码不正确")
+        return render_template("login.html", error="账号或密码不正确")
     return render_template("login.html")
 
 
-@app.route("/register", methods=["GET", "POST"])
+@app.route("/register")
 def register():
-    if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        password = request.form.get("password", "")
-        confirm = request.form.get("password2", "")
-        if not 2 <= len(username) <= 32:
-            return render_template("register.html", error="用户名长度需要在 2 到 32 个字符之间")
-        if len(password) < 4:
-            return render_template("register.html", error="密码至少 4 位")
-        if password != confirm:
-            return render_template("register.html", error="两次输入的密码不一致")
-        if User.query.filter_by(username=username).first():
-            return render_template("register.html", error="这个用户名已被占用，换一个试试")
-        user = User(username=username,
-                    password_hash=generate_password_hash(password),
-                    role="检验员")
-        db.session.add(user)
-        db.session.commit()
-        return _enter(user)
-    return render_template("register.html")
+    """演示环境只保留一个固定账号，注册入口统一回到登录页。"""
+    return redirect(url_for("login"))
 
 
 @app.route("/logout", methods=["POST"])
@@ -547,6 +519,18 @@ def init_db_cmd():
 
 with app.app_context():
     db.create_all()
+    # 只保留一个演示账号：不存在就建，存在就把密码刷成配置值
+    _admin = User.query.filter_by(username=ADMIN_USER).first()
+    if _admin is None:
+        db.session.add(User(username=ADMIN_USER,
+                            password_hash=generate_password_hash(ADMIN_PASSWORD),
+                            role="管理员"))
+        db.session.commit()
+        print(f"[账号] 已创建 {ADMIN_USER}")
+    elif not check_password_hash(_admin.password_hash, ADMIN_PASSWORD):
+        _admin.password_hash = generate_password_hash(ADMIN_PASSWORD)
+        db.session.commit()
+        print(f"[账号] 已重置 {ADMIN_USER} 的密码")
 
 
 if __name__ == "__main__":

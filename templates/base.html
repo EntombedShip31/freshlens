@@ -15,7 +15,7 @@
 </head>
 <body>
 <header class="v3-top">
-  <a class="v3-brand" href="{{ url_for('upload_page') }}"><i></i>食安慧眼</a>
+  <a class="v3-brand" href="{{ url_for('upload_page') }}">食安慧眼</a>
   <nav class="v3-nav">
     {% if session.uid %}
       <a href="{{ url_for('upload_page') }}" class="{% if request.endpoint == 'upload_page' %}on{% endif %}">检测</a>
@@ -50,7 +50,7 @@
 <footer class="v3-foot">
   <div class="v3-foot-in">
     <div>
-      <div class="v3-foot-brand"><i></i>食安慧眼</div>
+      <div class="v3-foot-brand">食安慧眼</div>
       <p class="v3-foot-note">面向食堂收货与日常巡检的食材新鲜度辅助判断工具。识别结果仅供参考，食材验收仍需结合现场观察与食品安全规范。</p>
     </div>
     <div class="v3-foot-meta">

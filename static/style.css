@@ -780,3 +780,60 @@ html[data-theme="dark"] .art-label{color:#B4C9A6}
 /* 去装饰：汇总卡片的圆环、页面切换的入场 */
 .dashboard-summary .chip::after,.record-summary .chip::after{display:none}
 .v3-top.is-scrolled{box-shadow:0 1px 0 var(--line-soft),0 8px 24px rgba(0,0,0,.04)}
+
+/* ---- 品牌与眉标：去掉纯装饰的圆点 ---- */
+.v3-brand i,.v3-foot-brand i,.v3-eyebrow i{display:none}
+.v3-eyebrow{color:var(--accent)}
+
+/* ---- 登录页：整块卡片 + 双向渐变，消除左右硬切 ---- */
+.v3-auth{
+  min-height:calc(100vh - 112px);
+  display:grid;
+  grid-template-columns:.94fr 1.06fr;
+  margin:24px;
+  border:1px solid var(--line-soft);
+  border-radius:28px;
+  overflow:hidden;
+  box-shadow:0 40px 100px rgba(0,0,0,.10);
+  background:var(--bg);
+}
+.v3-auth-left{
+  position:relative;
+  overflow:hidden;
+  padding:64px 60px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  background:
+    radial-gradient(90% 70% at 12% 4%,#16392A 0%,rgba(22,57,42,0) 62%),
+    radial-gradient(70% 60% at 92% 96%,#0E2A1E 0%,rgba(14,42,30,0) 70%),
+    linear-gradient(168deg,#0B1A14 0%,#070B09 55%,#050506 100%);
+  color:#F5F5F7;
+}
+.v3-auth-left::after{
+  content:"";position:absolute;inset:0 0 0 auto;width:1px;
+  background:linear-gradient(180deg,transparent,rgba(255,255,255,.14),transparent);
+}
+.v3-auth-logo{position:absolute;top:44px;left:60px;font-size:17px;font-weight:600;letter-spacing:-.02em;color:#F5F5F7;z-index:1}
+.v3-auth-copy{position:relative;z-index:1;max-width:470px}
+.v3-auth-left h1{font-size:clamp(36px,3.5vw,54px);font-weight:600;letter-spacing:-.045em;line-height:1.1;margin:0;color:#F5F5F7}
+.v3-auth-left h1 em{font-style:normal;color:#30D158}
+.v3-auth-left p{margin:20px 0 0;font-size:15px;line-height:1.75;color:#9C9CA1;max-width:420px}
+.v3-auth-points{margin-top:38px;display:grid;gap:18px}
+.v3-auth-points div{display:flex;gap:14px;align-items:baseline}
+.v3-auth-points span{color:#30D158;font-family:var(--mono);font-size:12px;letter-spacing:.06em;flex:none}
+.v3-auth-points b{font-size:15px;font-weight:500;color:#EDEDF0;letter-spacing:-.01em}
+.v3-auth-art{position:absolute;right:-120px;bottom:-150px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle at 38% 38%,rgba(48,209,88,.22),rgba(48,209,88,0) 62%);filter:blur(40px)}
+.v3-auth-right{
+  display:flex;align-items:center;justify-content:center;padding:48px 32px;
+  background:linear-gradient(104deg,#EEF2EF 0%,#F9FAFA 20%,#FFFFFF 54%,#FFFFFF 100%);
+}
+.v3-auth-card{width:100%;max-width:372px}
+.v3-note b{color:var(--ink);font-weight:600}
+@media(max-width:960px){
+  .v3-auth{margin:12px;border-radius:20px;grid-template-columns:1fr;min-height:0}
+  .v3-auth-left{padding:44px 24px 40px;min-height:0}
+  .v3-auth-logo{position:static;margin:0 0 26px}
+  .v3-auth-points{display:none}
+  .v3-auth-left h1{font-size:34px}
+}
