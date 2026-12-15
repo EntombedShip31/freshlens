@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% block title %}统计看板 · 食安慧眼{% endblock %}
 {% block body %}
-<div class="page-head">
-  <h2>食材质量总览<span class="thin">。</span></h2>
-</div>
-
-<div class="chips" id="summary"></div>
-
-<div class="grid-2">
-  <div class="card"><h3>检测量与不合格数（近 14 天）</h3><div id="c1" class="chart"></div></div>
-  <div class="card"><h3>状态分布</h3><div id="c2" class="chart"></div></div>
-  <div class="card"><h3>各食材不合格率</h3><div id="c3" class="chart"></div></div>
-  <div class="card"><h3>供应商不合格率</h3><div id="c4" class="chart"></div></div>
+<div class="app-page stats-page">
+  <section class="subpage-hero stats-hero"><div class="subpage-hero-copy"><span class="section-kicker">QUALITY INTELLIGENCE · 04</span><h1>用数据，<br><span>看见新鲜趋势。</span></h1><p>把每天的检测结果汇总成清晰的质量视图，帮助发现变化、关注异常、安排复核。</p><div class="hero-inline-notes"><span>◷ 近 14 日趋势</span><span>✳ 分类汇总</span><span>⌁ 供应来源观察</span></div></div><div class="stats-art" aria-hidden="true"><div class="stats-ring"></div><div class="stats-ring ring-second"></div><div class="stats-bars"><i style="--bar:42%"></i><i style="--bar:65%"></i><i style="--bar:50%"></i><i style="--bar:83%"></i><i style="--bar:69%"></i><i style="--bar:100%"></i><i style="--bar:76%"></i></div><div class="stats-art-label">FRESHNESS<br>OVERVIEW</div><span class="stats-art-dot dot-one"></span><span class="stats-art-dot dot-two"></span><span class="stats-art-dot dot-three"></span><div class="stats-art-chip"><i></i> 数据概览</div></div></section>
+  <div class="section-heading"><div><span class="section-kicker">LIVE ANALYTICS</span><h2>质量数据总览</h2></div><a class="section-link" href="{{ url_for('records_page') }}">查看检测台账 <span>→</span></a></div>
+  <div class="chips dashboard-summary" id="summary"><div class="chip"><span class="metric-icon">◌</span><b>—</b><span>汇总加载中</span><small>正在同步检测数据</small></div></div>
+  <div class="grid-2 dashboard-grid">
+    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">⌁</span><div><h3>检测量与异常变化</h3><small>近 14 天 · 每日检测与不合格记录</small></div><span class="chart-index">01</span></div><div id="c1" class="chart"></div></div>
+    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">◔</span><div><h3>检测状态分布</h3><small>已记录结果按状态分类</small></div><span class="chart-index">02</span></div><div id="c2" class="chart"></div></div>
+    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">✳</span><div><h3>食材类别质量观察</h3><small>各食材记录中的不合格占比</small></div><span class="chart-index">03</span></div><div id="c3" class="chart"></div></div>
+    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">⌖</span><div><h3>供应来源质量观察</h3><small>按供应商汇总的不合格占比</small></div><span class="chart-index">04</span></div><div id="c4" class="chart"></div></div>
+  </div>
+  <div class="analytics-footnote"><span class="footnote-mark">i</span><span><b>读数说明</b> 看板按已写入台账的数据统计；占比受各品类与供应商样本量影响，建议结合记录明细共同判断。</span><a href="{{ url_for('records_page') }}">查看明细 →</a></div>
 </div>
 {% endblock %}
 
@@ -107,11 +107,13 @@ fetch('/api/stats').then(r => r.json()).then(d => {
   LAST = d;
   const s = d.summary;
   document.getElementById('summary').innerHTML = `
-    <div class="chip"><b>${s.total||0}</b><span>总检测</span></div>
-    <div class="chip ok"><b>${s['合格']||0}</b><span>合格</span></div>
-    <div class="chip bad"><b>${s['不合格']||0}</b><span>不合格</span></div>
-    <div class="chip warn"><b>${s['待复核']||0}</b><span>待复核</span></div>`;
+    <div class="chip"><span class="metric-icon">◌</span><b>${s.total||0}</b><span>总检测</span><small>已写入台账的检测记录</small></div>
+    <div class="chip ok"><span class="metric-icon">✓</span><b>${s['合格']||0}</b><span>合格</span><small>模型判断为新鲜的记录</small></div>
+    <div class="chip bad"><span class="metric-icon">!</span><b>${s['不合格']||0}</b><span>不合格</span><small>建议结合规范处理</small></div>
+    <div class="chip warn"><span class="metric-icon">◷</span><b>${s['待复核']||0}</b><span>待复核</span><small>需要人工进一步确认</small></div>`;
   draw(d);
+}).catch(() => {
+  document.getElementById('summary').innerHTML = '<div class="alert">暂时无法加载统计数据，请刷新页面后重试。</div>';
 });
 
 window.addEventListener('themechange', () => { if (LAST) draw(LAST); });

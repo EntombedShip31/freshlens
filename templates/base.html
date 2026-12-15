@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,7 +7,7 @@
     try {
       var q = new URLSearchParams(location.search).get('theme');
       if (q === 'light' || q === 'dark') localStorage.setItem('shian-theme', q);
-      document.documentElement.dataset.theme = localStorage.getItem('shian-theme') || 'dark';
+      document.documentElement.dataset.theme = localStorage.getItem('shian-theme') || 'light';
     } catch (e) {}
   </script>
   <title>{% block title %}食安慧眼{% endblock %}</title>
@@ -15,7 +15,7 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="{{ url_for('upload_page') }}"><span class="mark"><span></span></span><span>食安慧眼<small>FRESHNESS, IN FOCUS</small></span></a>
+  <a class="brand" href="{{ url_for('upload_page') }}"><span class="brand-seal" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M20 4 23.6 9.5l6.6-.9.9 6.6 5.5 3.6-3.5 5.6.9 6.6-6.6.9-3.6 5.5-5.6-3.5-6.6.9-.9-6.6-5.5-3.6 3.5-5.6-.9-6.6 6.6-.9L17 6.5 20 4Z"/><path d="M12 22c7.5.3 12.8-3.2 16-10-.6 9.6-4.8 15.5-13.3 16.8M14 27l6-9"/></svg></span><span>食安慧眼<small>FRESHNESS · FOOD QUALITY</small></span></a>
   <nav>
     {% if session.uid %}
       <a href="{{ url_for('upload_page') }}" {% if request.endpoint == 'upload_page' %}class="on"{% endif %}>检测</a>
@@ -33,10 +33,47 @@
   {% block body %}{% endblock %}
 </main>
 <footer class="site-footer">
-  <div class="footer-inner">
-    <a class="footer-brand" href="{{ url_for('upload_page') }}"><span class="mark"><span></span></span><span>食安慧眼<small>让每一份新鲜，都有迹可循</small></span></a>
-    <div class="footer-note"><span class="footer-kicker">人眼观察 · 模型辅助 · 结果留痕</span><span>识别结果仅供参考，请结合食材外观与实际情况综合判断。</span></div>
-    <span class="footer-year">课程设计 · 2026</span>
+  <div class="footer-main">
+    <div class="footer-column footer-about">
+      <a class="footer-brand" href="{{ url_for('upload_page') }}"><span class="brand-seal" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M20 4 23.6 9.5l6.6-.9.9 6.6 5.5 3.6-3.5 5.6.9 6.6-6.6.9-3.6 5.5-5.6-3.5-6.6.9-.9-6.6-5.5-3.6 3.5-5.6-.9-6.6 6.6-.9L17 6.5 20 4Z"/><path d="M12 22c7.5.3 12.8-3.2 16-10-.6 9.6-4.8 15.5-13.3 16.8M14 27l6-9"/></svg></span><span>食安慧眼<small>把新鲜看得更清楚</small></span></a>
+      <p>面向食材收货与日常巡检的智能辅助工具，让每一次观察都有迹可循。</p>
+      <span class="footer-project-tag"><i></i> 课程设计 · 食品新鲜度识别</span>
+    </div>
+    <div class="footer-column">
+      <h3>工作台导航 <span>EXPLORE</span></h3>
+      <a href="{{ url_for('upload_page') }}">批次检测 <span>→</span></a>
+      <a href="{{ url_for('try_page') }}">快速试算 <span>→</span></a>
+      <a href="{{ url_for('records_page') }}">检测台账 <span>→</span></a>
+      <a href="{{ url_for('stats_page') }}">质量看板 <span>→</span></a>
+      <a href="{{ url_for('records_csv') }}">记录导出 <span>→</span></a>
+    </div>
+    <div class="footer-column">
+      <h3>使用说明 <span>GUIDELINES</span></h3>
+      <a href="{{ url_for('upload_page') }}">如何开始检测</a>
+      <a href="{{ url_for('records_page') }}">人工复核与记录</a>
+      <a href="{{ url_for('stats_page') }}">统计口径说明</a>
+      <a href="{{ url_for('try_page') }}">快速试算说明</a>
+      <p class="footer-small-note">识别结果为辅助建议；请结合现场观察与食品安全规范进行判断。</p>
+    </div>
+    <div class="footer-column footer-contact">
+      <h3>项目联系 <span>CONTACT</span></h3>
+      <p>课程项目交流与演示反馈</p>
+      <a class="contact-address" href="mailto:foodlens@example.com">foodlens@example.com</a>
+      <p>工作日 09:00 — 18:00<br>中国 · 食安慧眼课程设计组</p>
+      <span class="footer-contact-chip"><i></i> 演示环境 · 本地数据</span>
+    </div>
+    <div class="footer-qr-column">
+      <div class="footer-qr" aria-label="食安慧眼项目标识图案">
+        <svg viewBox="0 0 116 116" role="img" aria-label="食安慧眼装饰标识"><rect width="116" height="116" rx="9" fill="white"/><path fill="#174B39" d="M8 8h32v32H8zm6 6v20h20V14zm5 5h10v10H19zM76 8h32v32H76zm6 6v20h20V14zm5 5h10v10H87zM8 76h32v32H8zm6 6v20h20V82zm5 5h10v10H19zM48 8h8v8h-8zm12 0h8v16h-8zm-12 16h8v8h-8zm8 8h12v8H56zm-8 12h8v8h-8zm12 0h8v16h-8zm16 0h8v8h-8zm12 0h8v12h-8zm12 0h8v8h-8zM44 60h12v8H44zm16-4h8v12h-8zm12 8h8v12h-8zm12-8h8v8h-8zm12 4h12v8H96zM44 76h8v16h-8zm12 0h12v8H56zm16 8h8v12h-8zm12-4h8v12h-8zm12 8h12v8H96zm-36 8h8v12h-8zm16 8h8v8h-8zm16-8h8v8h-8z"/><rect x="43" y="43" width="30" height="30" rx="8" fill="#E8F0DC"/><path d="M58 48c3 6 7 8 11 8-1 8-4 12-11 15-7-3-10-7-11-15 4 0 8-2 11-8Z" fill="#3F8D62"/><path d="M52 62c4 0 7-2 10-6-1 6-4 9-10 10" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <span>FOOD<br>FRESH</span>
+      </div>
+      <b>食安慧眼 · 项目标识</b><small>人眼观察 · 智能辅助</small>
+    </div>
+  </div>
+  <div class="footer-legal">
+    <p>© 2026 食安慧眼课程设计项目 · 保留所有权利</p>
+    <p>模型输出仅供辅助参考，不替代人工验收、实验室检测或专业食品安全意见。</p>
+    <div class="footer-badges" aria-label="项目声明"><span><i>✓</i> 人工参与复核</span><span><i>⌂</i> 演示数据说明</span><span><i>◈</i> 隐私与数据使用</span><span><i>◎</i> 无障碍浏览</span></div>
   </div>
 </footer>
 <script src="{{ url_for('static', filename='echarts.min.js') }}"></script>
