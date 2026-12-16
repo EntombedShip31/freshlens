@@ -27,6 +27,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 BASE = Path(__file__).resolve().parent
 UPLOAD_DIR = BASE / "uploads"
 CAM_DIR = UPLOAD_DIR / "cam"
+GALLERY_DIR = BASE / "static" / "gallery"
 UPLOAD_DIR.mkdir(exist_ok=True)
 CAM_DIR.mkdir(exist_ok=True)
 (BASE / "instance").mkdir(exist_ok=True)
@@ -190,6 +191,33 @@ def filter_records(q):
     return q
 
 
+_GALLERY_CACHE: list[dict] | None = None
+
+
+def gallery_items() -> list[dict]:
+    """样张库：static/gallery/<类别>/ 下的测试集图片（评估用独立测试集）。"""
+    global _GALLERY_CACHE
+    if _GALLERY_CACHE is not None:
+        return _GALLERY_CACHE
+    items: list[dict] = []
+    if GALLERY_DIR.exists():
+        for d in sorted(GALLERY_DIR.iterdir()):
+            if not d.is_dir():
+                continue
+            cls = d.name
+            food, _, state = cls.rpartition("_")
+            for f in sorted(d.glob("*.jpg")):
+                items.append({
+                    "cls": cls,
+                    "food": food,
+                    "state": state,
+                    "name": f.name,
+                    "rel": f"gallery/{cls}/{f.name}",
+                })
+    _GALLERY_CACHE = items
+    return items
+
+
 # ---------------------------------------------------------------- 页面
 def _enter(user: "User", next_url: str = "") -> "redirect":
     """写会话并安全跳转，挡住 //evil.com 之类的开放重定向。"""
@@ -255,12 +283,38 @@ def upload_page():
 @app.route("/try")
 @login_required
 def try_page():
+    samples = []
+    for it in gallery_items():
+        if it["food"] not in [s["food"] for s in samples]:
+            samples.append(it)
     return render_template(
         "try.html",
         food_map=FOOD_CN,
         engine_ok=ENGINE is not None,
         engine_error=ENGINE_ERROR,
         threshold=CONF_THRESHOLD,
+        samples=samples,
+    )
+
+
+@app.route("/gallery")
+@login_required
+def gallery_page():
+    items = gallery_items()
+    counts = {}
+    for it in items:
+        counts[it["cls"]] = counts.get(it["cls"], 0) + 1
+    classes = []
+    for cls in sorted(counts):
+        food, _, state = cls.rpartition("_")
+        classes.append({"cls": cls, "food": food, "state": state, "n": counts[cls]})
+    return render_template(
+        "gallery.html",
+        items=items,
+        classes=classes,
+        total=len(items),
+        food_map=FOOD_CN,
+        engine_ok=ENGINE is not None,
     )
 
 

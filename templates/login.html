@@ -13,16 +13,19 @@
         <div><span>03</span><b>拿不准的会标成待复核</b></div>
       </div>
     </div>
-    <div class="v3-auth-showcase" aria-hidden="true">
-      <img class="s-apple" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
-      <img class="s-orange" src="{{ url_for('static', filename='img/produce/orange.webp') }}" alt="">
-      <img class="s-cucumber" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
+    <div class="login-stage" data-parallax-scene aria-hidden="true">
+      <img class="s-banana" data-depth="20" src="{{ url_for('static', filename='img/produce/banana.webp') }}" alt="">
+      <img class="s-cucumber" data-depth="28" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
+      <img class="s-apple" data-depth="12" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
+      <img class="s-orange" data-depth="16" src="{{ url_for('static', filename='img/produce/orange.webp') }}" alt="">
+      <img class="s-tomato" data-depth="24" src="{{ url_for('static', filename='img/produce/tomato.webp') }}" alt="">
+      <img class="s-potato" data-depth="14" src="{{ url_for('static', filename='img/produce/potato.webp') }}" alt="">
     </div>
   </div>
   <div class="v3-auth-right">
     <div class="v3-auth-card">
       <h2>登录</h2>
-      <p class="sub">使用分配的账号进入检测工作台。</p>
+      <p class="sub">用下面这组演示账号进入检测工作台。</p>
       {% if error %}<div class="v3-err">{{ error }}</div>{% endif %}
       <form method="post">
         <div class="v3-field">
@@ -34,9 +37,25 @@
           <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="123456">
         </div>
         <button class="v3-btn" type="submit">登录</button>
+        <button class="fill-demo" type="button" id="fillDemo">一键填入演示账号</button>
       </form>
       <div class="v3-note">演示账号 <b>admin</b>，密码 <b>123456</b>。本环境不开放自助注册。</div>
     </div>
   </div>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var btn = document.getElementById('fillDemo');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    document.getElementById('username').value = 'admin';
+    document.getElementById('password').value = '123456';
+    btn.textContent = '已填入，点登录即可';
+    document.getElementById('password').focus();
+  });
+})();
+</script>
 {% endblock %}

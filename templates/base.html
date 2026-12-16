@@ -12,14 +12,18 @@
   </script>
   <title>{% block title %}食安慧眼{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='v4.css') }}">
 </head>
 <body>
+<i class="v4-progress" id="v4Progress" aria-hidden="true"></i>
+
 <header class="v3-top">
   <a class="v3-brand" href="{{ url_for('upload_page') }}">食安慧眼</a>
   <nav class="v3-nav">
     {% if session.uid %}
-      <a href="{{ url_for('upload_page') }}" class="{% if request.endpoint == 'upload_page' %}on{% endif %}">检测</a>
-      <a href="{{ url_for('try_page') }}" class="{% if request.endpoint == 'try_page' %}on{% endif %}">试算</a>
+      <a href="{{ url_for('upload_page') }}" class="{% if request.endpoint == 'upload_page' %}on{% endif %}">批次检测</a>
+      <a href="{{ url_for('try_page') }}" class="{% if request.endpoint == 'try_page' %}on{% endif %}">单图检测</a>
+      <a href="{{ url_for('gallery_page') }}" class="{% if request.endpoint == 'gallery_page' %}on{% endif %}">样张库</a>
       <a href="{{ url_for('records_page') }}" class="{% if request.endpoint in ['records_page','review'] %}on{% endif %}">台账</a>
       <a href="{{ url_for('stats_page') }}" class="{% if request.endpoint == 'stats_page' %}on{% endif %}">看板</a>
       <a href="{{ url_for('model_page') }}" class="{% if request.endpoint == 'model_page' %}on{% endif %}">模型</a>
@@ -56,10 +60,12 @@
     <div class="v3-foot-meta">
       课程设计 · 2026
       <div class="v3-foot-links">
-        <a href="{{ url_for('upload_page') }}">检测</a>
+        <a href="{{ url_for('upload_page') }}">批次检测</a>
+        <a href="{{ url_for('try_page') }}">单图检测</a>
+        <a href="{{ url_for('gallery_page') }}">样张库</a>
         <a href="{{ url_for('records_page') }}">台账</a>
         <a href="{{ url_for('stats_page') }}">看板</a>
-        <a href="{{ url_for('model_page') }}">模型说明</a>
+        <a href="{{ url_for('model_page') }}">模型</a>
       </div>
     </div>
   </div>
@@ -75,6 +81,8 @@
     </div>
   </div>
 </div>
+
+<div class="sh-toast" id="shToast" role="status" aria-live="polite"></div>
 
 <script src="{{ url_for('static', filename='echarts.min.js') }}"></script>
 <script>
@@ -160,7 +168,6 @@
       if (p < 1) requestAnimationFrame(tick); else settle();
     }
     requestAnimationFrame(tick);
-    // 兜底：rAF 被节流或标签页在后台时，1.4 秒后直接落到终值
     setTimeout(settle, 1400);
   }
   var nums = document.querySelectorAll('.v3-stat b');
@@ -222,8 +229,20 @@
   document.querySelectorAll('select').forEach(buildSelect);
   document.addEventListener('click', function () { closeAll(null); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
+
+  // 轻提示
+  var toastEl = document.getElementById('shToast');
+  var toastT = null;
+  window.shToast = function (msg, kind) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.className = 'sh-toast on' + (kind ? ' ' + kind : '');
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { toastEl.className = 'sh-toast'; }, 2600);
+  };
 })();
 </script>
+<script src="{{ url_for('static', filename='v4.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

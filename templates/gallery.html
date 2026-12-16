@@ -1,0 +1,388 @@
+{% extends "base.html" %}
+{% block title %}样张库 · 食安慧眼{% endblock %}
+{% block body %}
+<div class="v4-main v4-wide">
+  <header class="gal-hero">
+    <h1>样张库</h1>
+    <p>这里放着模型评估用的 {{ total }} 张测试集图片，按 6 种食材、新鲜与变质两类分好。点一张，或者把它拖进检测托盘，就能直接看到模型的判断，还能和人工标注对一对。</p>
+    <div class="gal-facts">
+      <span><b>{{ total }}</b>张测试图片</span>
+      <span><b>{{ classes|length }}</b>个类别</span>
+      <span><b>6</b>种常见食材</span>
+      <span>独立测试集 · 不参与训练</span>
+    </div>
+  </header>
+
+  {% if not engine_ok %}
+  <div class="v3-err" style="margin-bottom:22px"><b>模型暂未就绪。</b>样张可以浏览和筛选，但暂时无法检测。请检查模型权重配置。</div>
+  {% endif %}
+
+  <!-- 盲测挑战 -->
+  <section class="challenge" id="challenge" data-reveal>
+    <div class="ch-copy">
+      <h2>盲测挑战</h2>
+      <p class="desc">随机抽一张测试集图片，你先猜它新鲜还是变质，再看模型怎么答。看看谁能赢。</p>
+      <div class="ch-score">
+        <div><span>你答对</span><b id="chYou">0</b></div>
+        <span class="vs">VS</span>
+        <div><span>模型答对</span><b id="chModel">0</b></div>
+      </div>
+      <p class="ch-msg" id="chMsg">点下面的按钮开始第一题。</p>
+      <div class="ch-actions">
+        <button type="button" class="v3-btn ch-start" id="chStart">开始挑战</button>
+      </div>
+    </div>
+    <div class="ch-stage" id="chStage">
+      <div class="ch-place" id="chPlace"><i>?</i><span>抽一张图，看看你和模型谁更准</span></div>
+      <img id="chImg" alt="盲测挑战图片" hidden>
+      <div class="ch-choices" id="chChoices" hidden>
+        <button type="button" data-guess="fresh">新鲜</button>
+        <button type="button" data-guess="rotten">变质</button>
+      </div>
+      <div class="ch-reveal" id="chReveal" hidden></div>
+    </div>
+  </section>
+
+  <!-- 筛选 + 图墙 + 托盘 -->
+  <div class="gal-layout">
+    <section>
+      <div class="gal-toolbar">
+        <div class="gal-row" id="foodChips" role="group" aria-label="按食材筛选">
+          <button type="button" class="chip4" data-food="" aria-pressed="true">全部食材</button>
+          {% for f, cn in food_map.items() %}
+          <button type="button" class="chip4" data-food="{{ f }}" aria-pressed="false">{{ cn }}</button>
+          {% endfor %}
+        </div>
+        <div class="gal-row" id="stateChips" role="group" aria-label="按状态筛选">
+          <button type="button" class="chip4" data-state="" aria-pressed="true">全部状态</button>
+          <button type="button" class="chip4" data-state="fresh" aria-pressed="false">新鲜</button>
+          <button type="button" class="chip4" data-state="rotten" aria-pressed="false">变质</button>
+          <button type="button" class="gal-random" id="galRandom" type="button">随机看一张</button>
+          <span class="gal-count" id="galCount">共 <b>{{ total }}</b> 张</span>
+        </div>
+      </div>
+
+      <div class="gal-wall" id="galWall">
+        {% for it in items %}
+        <figure class="gal-card" tabindex="0" draggable="true"
+                data-cls="{{ it.cls }}" data-food="{{ it.food }}" data-state="{{ it.state }}"
+                data-name="{{ it.name }}" data-url="{{ url_for('static', filename=it.rel) }}"
+                title="{{ it.food | foodcn }} · {{ '新鲜' if it.state == 'fresh' else '变质' }}">
+          <img src="{{ url_for('static', filename=it.rel) }}" alt="{{ it.food | foodcn }}·{{ '新鲜' if it.state == 'fresh' else '变质' }}" loading="lazy" decoding="async">
+          <figcaption class="gal-tag {{ it.state }}">{{ it.food | foodcn }} · {{ '新鲜' if it.state == 'fresh' else '变质' }}</figcaption>
+        </figure>
+        {% endfor %}
+      </div>
+      <div class="gal-none" id="galNone" hidden>这个筛选条件下没有图片，换一个条件试试。</div>
+    </section>
+
+    <aside class="gal-tray" id="tray" aria-label="检测托盘">
+      <div class="tray-head">
+        <h3>检测托盘</h3>
+        <button type="button" class="tray-toggle" id="trayToggle">展开</button>
+      </div>
+      <div class="tray-body" id="trayBody">
+        <p>从左边拖一张图片进来，或者直接点一张图片。</p>
+        <div class="tray-drop" id="trayDrop" role="button" tabindex="0" aria-label="拖入图片进行检测">
+          <input type="file" id="trayFile" accept="image/*" hidden>
+          <div class="tray-idle" id="trayIdle">
+            <b>把图片拖到这里</b>
+            <span>也可以点击选择本地图片</span>
+          </div>
+        </div>
+        <div class="tray-result" id="trayResult"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.SH_FOOD_CN = {{ food_map | tojson }};
+window.GAL_ITEMS = [
+{% for it in items %}{"cls":{{ it.cls|tojson }},"food":{{ it.food|tojson }},"state":{{ it.state|tojson }},"name":{{ it.name|tojson }},"url":{{ url_for('static', filename=it.rel)|tojson }}},
+{% endfor %}
+];
+</script>
+<script src="{{ url_for('static', filename='detect.js') }}"></script>
+<script>
+(function () {
+  const wall = document.getElementById('galWall');
+  const cards = Array.prototype.slice.call(wall.querySelectorAll('.gal-card'));
+  const countEl = document.getElementById('galCount');
+  const noneEl = document.getElementById('galNone');
+  const tray = document.getElementById('tray');
+  const trayToggle = document.getElementById('trayToggle');
+  const trayDrop = document.getElementById('trayDrop');
+  const trayFile = document.getElementById('trayFile');
+  const trayResult = document.getElementById('trayResult');
+  let filterFood = '', filterState = '';
+  let picked = null, busy = false;
+
+  /* ---------------- 托盘展开/收起（窄屏） ---------------- */
+  function isNarrow() { return window.innerWidth <= 980; }
+  function setTrayOpen(open) {
+    tray.classList.toggle('collapsed', !open);
+    trayToggle.textContent = open ? '收起' : '展开';
+    document.body.classList.toggle('has-tray', isNarrow());
+  }
+  if (isNarrow()) setTrayOpen(false);
+  trayToggle.addEventListener('click', () => setTrayOpen(tray.classList.contains('collapsed')));
+  window.addEventListener('resize', () => { document.body.classList.toggle('has-tray', isNarrow()); });
+
+  /* ---------------- 筛选 ---------------- */
+  const chips = document.querySelectorAll('.chip4');
+  function visibleCards() { return cards.filter(c => !c.hidden); }
+  function applyFilter() {
+    let n = 0;
+    cards.forEach(c => {
+      const ok = (!filterFood || c.dataset.food === filterFood) && (!filterState || c.dataset.state === filterState);
+      c.hidden = !ok;
+      if (ok) n++;
+    });
+    countEl.innerHTML = '共 <b>' + n + '</b> 张';
+    noneEl.hidden = n > 0;
+  }
+  chips.forEach(btn => btn.addEventListener('click', () => {
+    const group = btn.parentElement.id;
+    document.querySelectorAll('#' + group + ' .chip4').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    if (group === 'foodChips') filterFood = btn.dataset.food;
+    else filterState = btn.dataset.state;
+    applyFilter();
+  }));
+
+  /* ---------------- 托盘：显示与请求 ---------------- */
+  function trayIdleReset() {
+    trayDrop.innerHTML = '<input type="file" id="trayFile" accept="image/*" hidden>' +
+      '<div class="tray-idle" id="trayIdle"><b>把图片拖到这里</b><span>也可以点击选择本地图片</span></div>';
+    bindTrayInput();
+  }
+  function bindTrayInput() {
+    const inp = document.getElementById('trayFile');
+    if (inp) inp.addEventListener('change', () => { if (inp.files[0]) analyzeLocal(inp.files[0]); });
+  }
+  bindTrayInput();
+
+  function trayShowImage(url) {
+    trayDrop.innerHTML = '<img class="tray-preview" src="' + url + '" alt="待检测图片">' +
+      '<div class="tray-loading" id="trayLoading">正在分析…</div>';
+  }
+  function trayError(msg) {
+    const l = document.getElementById('trayLoading');
+    if (l) l.remove();
+    const idle = document.getElementById('trayIdle');
+    if (idle) idle.querySelector('span').textContent = msg || '这张图没检测成功，换一张试试';
+  }
+  function pickCard(card) {
+    if (picked) picked.classList.remove('picked');
+    picked = card || null;
+    if (picked) picked.classList.add('picked');
+  }
+
+  async function analyzeUrl(info, card) {
+    if (busy) return;
+    busy = true;
+    pickCard(card || null);
+    if (isNarrow()) setTrayOpen(true);
+    trayShowImage(info.url);
+    trayResult.innerHTML = '';
+    try {
+      const file = await SH.fileFromUrl(info.url, info.name);
+      const data = await SH.analyze(file);
+      if (!data.ok) throw new Error(data.error || '检测失败');
+      const truth = info.cls ? { cls: info.cls, food: info.food, state: info.state } : null;
+      SH.renderResult(trayResult, data, {
+        meta: '样张 ' + (info.name || '') + (truth ? ' · 人工标注：' + SH.foodCn(info.food) + ' · ' + SH.stateCn(info.state) : ''),
+        truth: truth,
+        note: data.status === '待复核' ? '置信度低于阈值，实际使用时这类结果应交给人工复核。' : ''
+      });
+      trayResult.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } catch (err) {
+      trayError('检测失败：' + err.message);
+      if (window.shToast) shToast('检测失败：' + err.message, 'bad');
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function analyzeLocal(file) {
+    if (busy || !file) return;
+    busy = true;
+    pickCard(null);
+    setTrayOpen(true);
+    trayShowImage(URL.createObjectURL(file));
+    trayResult.innerHTML = '';
+    try {
+      const data = await SH.analyze(file);
+      if (!data.ok) throw new Error(data.error || '检测失败');
+      SH.renderResult(trayResult, data, {
+        meta: '本地图片 ' + (file.name || ''),
+        note: data.status === '待复核' ? '置信度低于阈值，实际使用时这类结果应交给人工复核。' : ''
+      });
+    } catch (err) {
+      trayError('检测失败：' + err.message);
+      if (window.shToast) shToast('检测失败：' + err.message, 'bad');
+    } finally {
+      busy = false;
+    }
+  }
+
+  /* ---------------- 图片墙交互：点击 / 拖动 / 键盘 ---------------- */
+  function infoFromCard(card) {
+    return { cls: card.dataset.cls, food: card.dataset.food, state: card.dataset.state, name: card.dataset.name, url: card.dataset.url };
+  }
+  wall.addEventListener('click', e => {
+    const card = e.target.closest('.gal-card');
+    if (card) analyzeUrl(infoFromCard(card), card);
+  });
+  wall.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const card = e.target.closest('.gal-card');
+    if (!card) return;
+    e.preventDefault();
+    analyzeUrl(infoFromCard(card), card);
+  });
+  wall.addEventListener('dragstart', e => {
+    const card = e.target.closest('.gal-card');
+    if (!card) return;
+    card.classList.add('dragging');
+    const payload = JSON.stringify(infoFromCard(card));
+    e.dataTransfer.setData('application/x-shian-sample', payload);
+    e.dataTransfer.setData('text/plain', payload);
+    e.dataTransfer.effectAllowed = 'copy';
+  });
+  wall.addEventListener('dragend', e => {
+    const card = e.target.closest('.gal-card');
+    if (card) card.classList.remove('dragging');
+  });
+
+  /* ---------------- 托盘拖放 ---------------- */
+  trayDrop.addEventListener('click', e => {
+    if (e.target && e.target.id === 'trayFile') return;
+    const inp = document.getElementById('trayFile');
+    if (inp) inp.click();
+  });
+  ['dragenter', 'dragover'].forEach(t => trayDrop.addEventListener(t, e => {
+    e.preventDefault();
+    trayDrop.classList.add('over');
+  }));
+  ['dragleave', 'dragend'].forEach(t => trayDrop.addEventListener(t, e => {
+    e.preventDefault();
+    trayDrop.classList.remove('over');
+  }));
+  trayDrop.addEventListener('drop', e => {
+    e.preventDefault();
+    trayDrop.classList.remove('over');
+    const dt = e.dataTransfer;
+    if (dt.files && dt.files[0]) { analyzeLocal(dt.files[0]); return; }
+    let raw = '';
+    try { raw = dt.getData('application/x-shian-sample') || dt.getData('text/plain') || ''; } catch (_) {}
+    if (!raw) return;
+    let info;
+    try { info = JSON.parse(raw); } catch (_) { info = { url: raw }; }
+    if (info && info.url) analyzeUrl(info, null);
+  });
+
+  /* 整张托盘也可以接住拖进来的图片 */
+  tray.addEventListener('dragover', e => { e.preventDefault(); trayDrop.classList.add('over'); });
+  tray.addEventListener('dragleave', e => { if (!tray.contains(e.relatedTarget)) trayDrop.classList.remove('over'); });
+  tray.addEventListener('drop', e => {
+    if (e.target.closest('#trayDrop')) return; // 已由 trayDrop 处理
+    e.preventDefault();
+    trayDrop.classList.remove('over');
+    const dt = e.dataTransfer;
+    if (dt.files && dt.files[0]) { analyzeLocal(dt.files[0]); return; }
+    let raw = '';
+    try { raw = dt.getData('application/x-shian-sample') || dt.getData('text/plain') || ''; } catch (_) {}
+    if (!raw) return;
+    let info;
+    try { info = JSON.parse(raw); } catch (_) { info = { url: raw }; }
+    if (info && info.url) analyzeUrl(info, null);
+  });
+
+  /* ---------------- 随机看一张 ---------------- */
+  document.getElementById('galRandom').addEventListener('click', () => {
+    const list = visibleCards();
+    if (!list.length) return;
+    const card = list[Math.floor(Math.random() * list.length)];
+    card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    analyzeUrl(infoFromCard(card), card);
+  });
+
+  /* ================= 盲测挑战 ================= */
+  const items = window.GAL_ITEMS || [];
+  const chStart = document.getElementById('chStart');
+  const chMsg = document.getElementById('chMsg');
+  const chImg = document.getElementById('chImg');
+  const chPlace = document.getElementById('chPlace');
+  const chChoices = document.getElementById('chChoices');
+  const chReveal = document.getElementById('chReveal');
+  const chYou = document.getElementById('chYou');
+  const chModel = document.getElementById('chModel');
+  const st = { cur: null, rounds: 0, you: 0, model: 0, asking: false, answered: false };
+
+  function updateScore() { chYou.textContent = st.you; chModel.textContent = st.model; }
+
+  function nextQuestion() {
+    if (!items.length) { chMsg.textContent = '样张库还是空的。'; return; }
+    let pick;
+    do { pick = items[Math.floor(Math.random() * items.length)]; }
+    while (items.length > 1 && st.cur && pick.name === st.cur.name);
+    st.cur = pick;
+    st.asking = true;
+    st.answered = false;
+    chImg.src = pick.url;
+    chImg.hidden = false;
+    chPlace.hidden = true;
+    chReveal.hidden = true;
+    chReveal.innerHTML = '';
+    chChoices.hidden = false;
+    chChoices.querySelectorAll('button').forEach(b => { b.disabled = false; b.style.opacity = ''; });
+    chMsg.innerHTML = '这张图，你觉得它<strong>新鲜</strong>还是<strong>变质</strong>？';
+    chStart.style.display = 'none';
+  }
+
+  chStart.addEventListener('click', nextQuestion);
+
+  chChoices.addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-guess]');
+    if (!btn || !st.asking || st.answered || !st.cur) return;
+    const guess = btn.dataset.guess;
+    st.answered = true;
+    chChoices.querySelectorAll('button').forEach(b => { b.disabled = true; b.style.opacity = '.55'; });
+    chMsg.textContent = '模型正在看这张图…';
+    chReveal.hidden = false;
+    chReveal.innerHTML = '<b>模型正在看…</b>';
+    try {
+      const file = await SH.fileFromUrl(st.cur.url, st.cur.name);
+      const data = await SH.analyze(file);
+      if (!data.ok) throw new Error(data.error || '检测失败');
+      st.rounds++;
+      const youRight = guess === st.cur.state;
+      const modelRight = data.label === st.cur.cls;
+      if (youRight) st.you++;
+      if (modelRight) st.model++;
+      updateScore();
+      const truthTxt = SH.foodCn(st.cur.food) + ' · ' + SH.stateCn(st.cur.state);
+      const modelTxt = SH.foodCn(data.food) + ' · ' + SH.stateCn(data.state) + ' ' + (data.confidence * 100).toFixed(1) + '%';
+      chReveal.innerHTML = '<b>' + (youRight ? '你猜对了' : '你猜错了') + '</b>' +
+        '<span>标注：' + truthTxt + '</span>' +
+        '<span>模型：' + modelTxt + (modelRight ? '（对）' : '（错）') + '</span>';
+      chMsg.innerHTML = '第 ' + st.rounds + ' 题，人工标注是 <b>' + truthTxt + '</b>，模型答' +
+        (modelRight ? '对' : '错') + '了。';
+      chStart.textContent = '下一题';
+      chStart.style.display = '';
+    } catch (err) {
+      chReveal.hidden = true;
+      chMsg.textContent = '模型没响应，再试一次。';
+      chChoices.querySelectorAll('button').forEach(b => { b.disabled = false; b.style.opacity = ''; });
+      st.answered = false;
+      if (window.shToast) shToast('检测失败：' + err.message, 'bad');
+    }
+  });
+
+  applyFilter();
+})();
+</script>
+{% endblock %}

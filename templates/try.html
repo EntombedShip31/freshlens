@@ -1,142 +1,204 @@
 {% extends "base.html" %}
-{% block title %}快速试算 · 食安慧眼{% endblock %}
+{% block title %}单图检测 · 食安慧眼{% endblock %}
 {% block body %}
-<div class="v3-main">
-  <section class="v3-hero v3-hero-split v3-hero-compact">
-    <div>
-      <span class="v3-eyebrow"><i></i>单张试算，不写入台账</span>
-      <h1>不建批次<br>直接看一张</h1>
-      <p>适合快速确认模型对某张照片的判断。结果只在本页显示，不会关联到货批次，也不会进入正式台账。</p>
-      <div class="v3-actions">
-        <a class="v3-btn line" href="{{ url_for('upload_page') }}">前往批次检测</a>
-      </div>
-    </div>
-    <div class="v3-hero-figure v3-hero-figure-tight" aria-hidden="true">
-      <img class="f-apple" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
-      <img class="f-cucumber" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
-    </div>
-  </section>
+<div class="v4-main">
+  <header class="try4-hero">
+    <h1>单图检测</h1>
+    <p>不写台账，也不挂批次。拖一张图进来，或者从下面挑一张样张，马上看到模型怎么判。</p>
+  </header>
 
   {% if not engine_ok %}
-  <div class="v3-err" style="margin-bottom:24px"><b>模型暂未就绪。</b>{% if engine_error %} {{ engine_error }}{% endif %} 请检查模型权重配置。</div>
+  <div class="v3-err" style="margin-bottom:22px"><b>模型暂未就绪。</b>{% if engine_error %} {{ engine_error }}{% endif %}</div>
   {% endif %}
 
-  <div class="v3-desk">
-    <div class="v3-card">
-      <h3>上传测试图片</h3>
-      <p class="sub">主体清晰、光线均匀时结果更稳</p>
-      <form id="f">
-        <input type="hidden" name="mode" value="try">
-        <div class="v3-label-row" style="margin-top:0"><b>食材照片</b><span>JPG · PNG · 不超过 16 MB</span></div>
-        <div class="v3-drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入食材照片">
-          <input type="file" id="file" name="image" accept="image/*" required>
-          <span class="big">把照片放在这里</span>
-          <span class="small">或点击选择设备里的图片</span>
-          <span class="name" id="fileName">支持手机拍摄与本地图片</span>
-        </div>
-        <img id="preview" class="v3-preview" alt="食材照片预览" hidden>
-        <button class="v3-btn" type="submit" style="width:100%;margin-top:22px" {% if not engine_ok %}disabled{% endif %}>试算这张照片</button>
-        <p style="margin:12px 0 0;font-size:13px;color:var(--muted)">试算结果不保存，刷新页面即丢弃。</p>
-      </form>
-    </div>
+  <div class="try4-grid">
+    <section class="card4">
+      <h3>放进一张图</h3>
+      <p class="sub">支持 JPG、PNG，也可以直接粘贴剪贴板里的截图</p>
 
-    <div class="v3-card" aria-live="polite">
-      <h3>试算结果</h3>
-      <p class="sub">类别概率与模型关注区域</p>
+      <div class="v3-drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入一张图片">
+        <input type="file" id="file" accept="image/*">
+        <span class="big">拖一张图到这里</span>
+        <span class="small">或点击选择本地图片</span>
+        <span class="name" id="fileName">单张不超过 16 MB</span>
+      </div>
+      <img id="preview" class="v3-preview" alt="待检测图片预览" hidden style="margin-top:16px">
+
+      {% if samples %}
+      <div class="sample-strip">
+        <div class="sample-head">
+          <b>或者挑一张样张</b>
+          <a href="{{ url_for('gallery_page') }}">打开样张库 →</a>
+        </div>
+        <div class="sample-row" id="sampleRow">
+          {% for s in samples %}
+          <button type="button" class="sample-thumb" draggable="true"
+                  data-url="{{ url_for('static', filename=s.rel) }}"
+                  data-name="{{ s.name }}"
+                  data-cls="{{ s.cls }}"
+                  data-food="{{ s.food }}"
+                  data-state="{{ s.state }}"
+                  title="{{ s.food | foodcn }} · {{ '新鲜' if s.state == 'fresh' else '变质' }} 样张">
+            <img src="{{ url_for('static', filename=s.rel) }}" alt="{{ s.food | foodcn }}·{{ '新鲜' if s.state == 'fresh' else '变质' }}" loading="lazy">
+          </button>
+          {% endfor %}
+        </div>
+        <p class="sample-note">样张来自独立测试集，每张都有真实标注，结果出来后可以和标注对一对。</p>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="card4" aria-live="polite">
+      <h3>检测结果</h3>
+      <p class="sub">品类、新鲜度、概率分布和模型关注的位置</p>
 
       <div id="empty" class="v3-result-empty">
         <span class="ring">◎</span>
-        <b>结果会出现在这里</b>
-        <p>上传一张照片，即可得到单次预测和注意力热图。</p>
+        <b>还没有图片</b>
+        <p>放一张图进来，几毫秒后这里就会出结果。</p>
       </div>
-
-      <div id="result" hidden>
-        <div class="v3-verdict">
-          <span id="vlabel" class="v3-badge"></span>
-          <div class="v3-conf"><b id="vconf"></b><span>模型置信度</span></div>
-        </div>
-        <div class="v3-meta" id="vmeta"></div>
-
-        <div class="v3-label-row"><b>各类别概率</b><span>仅显示前 6 项</span></div>
-        <div class="v3-bars" id="probars"></div>
-
-        <div class="v3-label-row"><b>模型关注区域</b><span>Grad-CAM</span></div>
-        <div class="v3-imgs">
-          <figure><img id="vimg" alt="测试食材原图"><figcaption>上传原图</figcaption></figure>
-          <figure><img id="vcam" alt="Grad-CAM 模型关注区域"><figcaption>注意力热力图</figcaption></figure>
-        </div>
-        <p style="font-size:13px;color:var(--muted);line-height:1.7;margin:0">本次结果仅供试算，未写入台账。</p>
-      </div>
-    </div>
+      <div id="result" hidden></div>
+    </section>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
+<script>window.SH_FOOD_CN = {{ food_map | tojson }};</script>
+<script src="{{ url_for('static', filename='detect.js') }}"></script>
 <script>
-const fileInput = document.getElementById('file');
-const FOOD_CN = {{ food_map | tojson }};
-const STATE_CN = { fresh: '新鲜', rotten: '变质' };
-const preview = document.getElementById('preview');
-const drop = document.getElementById('drop');
+(function () {
+  const fileInput = document.getElementById('file');
+  const preview = document.getElementById('preview');
+  const drop = document.getElementById('drop');
+  const fileName = document.getElementById('fileName');
+  const empty = document.getElementById('empty');
+  const resultBox = document.getElementById('result');
+  const sampleRow = document.getElementById('sampleRow');
+  let busy = false;
+  let currentThumb = null;
 
-function showPreview() {
-  const file = fileInput.files[0];
-  if (!file) return;
-  preview.src = URL.createObjectURL(file);
-  preview.hidden = false;
-  document.getElementById('fileName').textContent = file.name;
-}
-drop.addEventListener('click', e => { if (e.target !== fileInput) fileInput.click(); });
-drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
-['dragover', 'dragenter'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('hover'); }));
-['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('hover'); }));
-drop.addEventListener('drop', e => { if (e.dataTransfer.files[0]) { fileInput.files = e.dataTransfer.files; showPreview(); } });
-fileInput.addEventListener('change', showPreview);
-
-document.getElementById('f').addEventListener('submit', async e => {
-  e.preventDefault();
-  const btn = e.target.querySelector('button[type=submit]');
-  const origin = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = '正在试算…';
-  try {
-    const res = await fetch('/api/try', { method: 'POST', body: new FormData(e.target) });
-    const data = await res.json();
-    if (!data.ok) throw new Error(data.error || '试算失败');
-    render(data);
-  } catch (err) {
-    alert('试算失败：' + err.message);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = origin;
+  function setPreview(url, name) {
+    preview.src = url;
+    preview.hidden = false;
+    fileName.textContent = name;
   }
-});
 
-function render(data) {
-  document.getElementById('empty').hidden = true;
-  document.getElementById('result').hidden = false;
+  function markThumb(btn) {
+    if (currentThumb) currentThumb.classList.remove('active');
+    currentThumb = btn || null;
+    if (currentThumb) currentThumb.classList.add('active');
+  }
 
-  const badge = document.getElementById('vlabel');
-  badge.textContent = (FOOD_CN[data.food] || data.food) + ' · ' + (STATE_CN[data.state] || data.state);
-  badge.className = 'v3-badge ' + (data.status === '不合格' ? 'bad' : data.status === '待复核' ? 'warn' : 'ok');
+  function setBusy(on, text) {
+    busy = on;
+    if (on) {
+      empty.hidden = true;
+      resultBox.hidden = false;
+      resultBox.innerHTML = '<div class="v3-result-empty"><span class="ring">◌</span><b>' + (text || '正在分析…') + '</b><p>模型正在判断品类、新鲜度和关注区域。</p></div>';
+    }
+  }
 
-  document.getElementById('vconf').textContent = (data.confidence * 100).toFixed(2) + '%';
-  document.getElementById('vmeta').textContent = '试算 · 未入账 · ' + data.status;
+  async function runFile(file, truth, thumb) {
+    if (busy || !file) return;
+    markThumb(thumb || null);
+    if (thumb) setPreview(thumb.querySelector('img').src, thumb.dataset.name);
+    else setPreview(URL.createObjectURL(file), file.name);
+    setBusy(true);
+    try {
+      const data = await SH.analyze(file);
+      if (!data.ok) throw new Error(data.error || '检测失败');
+      SH.renderResult(resultBox, data, {
+        meta: '模型 MobileNetV3-Small · 只做单张判断，不写入台账',
+        truth: truth || null,
+        note: data.status === '待复核'
+          ? '置信度低于阈值，实际使用时这类结果应交给人工复核。'
+          : ''
+      });
+      if (window.shToast) shToast('检测完成：' + SH.foodCn(data.food) + ' · ' + SH.stateCn(data.state), data.status === '不合格' ? 'bad' : 'ok');
+    } catch (err) {
+      empty.hidden = false;
+      resultBox.hidden = true;
+      if (window.shToast) shToast('检测失败：' + err.message, 'bad');
+    } finally {
+      busy = false;
+    }
+  }
 
-  const top = data.probs.slice().sort((a, b) => b.p - a.p).slice(0, 6);
-  document.getElementById('probars').innerHTML = top.map(item => {
-    const food = FOOD_CN[item.class.split('_')[0]] || item.class.split('_')[0];
-    const st = item.class.endsWith('rotten') ? '变质' : item.class.endsWith('fresh') ? '新鲜' : '';
-    return '<div class="v3-bar"><span>' + food + (st ? ' · ' + st : '') + '</span>' +
-      '<div class="track"><div class="fill" style="width:' + (item.p * 100).toFixed(1) + '%"></div></div>' +
-      '<b>' + (item.p * 100).toFixed(1) + '%</b></div>';
-  }).join('');
+  async function runUrl(url, name, truth, thumb) {
+    if (busy) return;
+    markThumb(thumb || null);
+    setPreview(url, name || '样张');
+    setBusy(true, '正在读取样张…');
+    try {
+      const file = await SH.fileFromUrl(url, name);
+      busy = false;
+      await runFile(file, truth, thumb);
+    } catch (err) {
+      empty.hidden = false;
+      resultBox.hidden = true;
+      busy = false;
+      if (window.shToast) shToast('读取失败：' + err.message, 'bad');
+    }
+  }
 
-  document.getElementById('vimg').src = data.image_url;
-  const cam = document.getElementById('vcam');
-  if (data.cam_url) { cam.src = data.cam_url; cam.parentElement.hidden = false; }
-  else { cam.parentElement.hidden = true; }
-}
+  /* ---------- 选择 / 拖入文件 ---------- */
+  drop.addEventListener('click', e => { if (e.target !== fileInput) fileInput.click(); });
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) runFile(fileInput.files[0]); fileInput.value = ''; });
+
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => {
+    e.preventDefault(); drop.classList.add('hover');
+  }));
+  ['dragleave', 'dragend'].forEach(t => drop.addEventListener(t, e => {
+    e.preventDefault(); drop.classList.remove('hover');
+  }));
+  drop.addEventListener('drop', async e => {
+    e.preventDefault();
+    drop.classList.remove('hover');
+    const dt = e.dataTransfer;
+    if (dt.files && dt.files[0]) { runFile(dt.files[0]); return; }
+    /* 从样张库 / 样张条拖动过来的情况 */
+    var raw = '';
+    try { raw = dt.getData('application/x-shian-sample') || dt.getData('text/plain') || ''; } catch (_) {}
+    if (raw) {
+      var info = {};
+      try { info = JSON.parse(raw); } catch (_) { info = { url: raw }; }
+      if (info && info.url) runUrl(info.url, info.name, info.cls ? { cls: info.cls, food: info.food, state: info.state } : null);
+    }
+  });
+
+  /* ---------- 页面内样张条 ---------- */
+  if (sampleRow) {
+    sampleRow.addEventListener('click', e => {
+      const btn = e.target.closest('.sample-thumb');
+      if (!btn) return;
+      runUrl(btn.dataset.url, btn.dataset.name,
+        { cls: btn.dataset.cls, food: btn.dataset.food, state: btn.dataset.state }, btn);
+    });
+    sampleRow.addEventListener('dragstart', e => {
+      const btn = e.target.closest('.sample-thumb');
+      if (!btn) return;
+      const payload = JSON.stringify({
+        url: btn.dataset.url, name: btn.dataset.name, cls: btn.dataset.cls,
+        food: btn.dataset.food, state: btn.dataset.state
+      });
+      e.dataTransfer.setData('application/x-shian-sample', payload);
+      e.dataTransfer.setData('text/plain', payload);
+      e.dataTransfer.effectAllowed = 'copy';
+    });
+  }
+
+  /* ---------- 粘贴图片 ---------- */
+  document.addEventListener('paste', e => {
+    const items = (e.clipboardData || {}).items || [];
+    for (const it of items) {
+      if (it.type && it.type.indexOf('image/') === 0) {
+        const f = it.getAsFile();
+        if (f) { e.preventDefault(); runFile(f); break; }
+      }
+    }
+  });
+})();
 </script>
 {% endblock %}

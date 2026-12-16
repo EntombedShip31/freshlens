@@ -1,43 +1,55 @@
 {% extends "base.html" %}
 {% block title %}批次检测 · 食安慧眼{% endblock %}
 {% block body %}
-<div class="v3-main">
-  <section class="v3-hero v3-hero-split">
+<div class="v4-main">
+  <section class="hero4">
+    <div class="hero4-aura" aria-hidden="true"></div>
     <div>
-      <span class="v3-eyebrow"><i></i>食堂收货场景，新鲜度辅助判断</span>
-      <h1>这批菜怎么样<br>拍一张就知道</h1>
-      <p>模型给出品类和新鲜度的判断，也会标出它看重了图上哪块地方。结果挂在对应的到货批次上，后面能查回来。</p>
+      <h1>这批菜怎么样<br><em>拍一张</em>就知道</h1>
+      <p class="lead">拍下食材，马上看到它新不新鲜、模型最看重图里哪一块。结果自动挂到对应的到货批次，事后按批次就能查回来。</p>
       <div class="v3-actions">
         <a class="v3-btn" href="#desk">开始检测</a>
-        <a class="v3-btn line" href="{{ url_for('model_page') }}">了解模型</a>
+        <a class="v3-btn line" href="{{ url_for('gallery_page') }}">去样张库挑一张</a>
+      </div>
+      <div class="hero-facts">
+        <span><i></i><b>6</b> 种常见食材</span>
+        <span><i></i>新鲜 / 变质二分类</span>
+        <span><i></i><b>95.74%</b> 测试集准确率</span>
+        <span><i></i>低置信度自动标待复核</span>
       </div>
     </div>
-    <div class="v3-hero-figure" aria-hidden="true">
-      <img class="f-apple" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
-      <img class="f-orange" src="{{ url_for('static', filename='img/produce/orange.webp') }}" alt="">
-      <img class="f-cucumber" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
+    <div class="stall" id="stall" role="img" aria-label="六种食材的 3D 转盘：苹果、橙子、黄瓜、香蕉、番茄、土豆">
+      <div class="stall-ring">
+        <figure class="stall-item" style="--i:0"><img src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt=""><figcaption>苹果</figcaption></figure>
+        <figure class="stall-item" style="--i:1"><img src="{{ url_for('static', filename='img/produce/orange.webp') }}" alt=""><figcaption>橙子</figcaption></figure>
+        <figure class="stall-item" style="--i:2"><img src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt=""><figcaption>黄瓜</figcaption></figure>
+        <figure class="stall-item" style="--i:3"><img src="{{ url_for('static', filename='img/produce/banana.webp') }}" alt=""><figcaption>香蕉</figcaption></figure>
+        <figure class="stall-item" style="--i:4"><img src="{{ url_for('static', filename='img/produce/tomato.webp') }}" alt=""><figcaption>番茄</figcaption></figure>
+        <figure class="stall-item" style="--i:5"><img src="{{ url_for('static', filename='img/produce/potato.webp') }}" alt=""><figcaption>土豆</figcaption></figure>
+      </div>
+      <span class="stall-hint">左右拖动转一转</span>
     </div>
   </section>
 
-  <div class="v3-stats" data-reveal>
-    <div class="v3-stat"><b>3003<small>张</small></b><span>标注图像规模</span></div>
-    <div class="v3-stat"><b>12<small>类</small></b><span>果蔬 × 新鲜状态</span></div>
-    <div class="v3-stat"><b>95.74<small>%</small></b><span>测试集准确率</span></div>
-    <div class="v3-stat"><b>4.98<small>ms</small></b><span>单张推理耗时</span></div>
+  <div class="stat4" data-reveal>
+    <div class="stat4-item v4-tilt" data-tilt><b>3003<small>张</small></b><span>标注图像</span><p>6 种果蔬的新鲜 / 变质样本，按 7 : 1.5 : 1.5 分层切分。</p></div>
+    <div class="stat4-item v4-tilt" data-tilt><b>12<small>类</small></b><span>分类目标</span><p>每种食材分新鲜与变质两类，构成 12 个类别。</p></div>
+    <div class="stat4-item v4-tilt" data-tilt><b>95.74<small>%</small></b><span>测试集准确率</span><p>MobileNetV3-Small 在独立测试集上的表现。</p></div>
+    <div class="stat4-item v4-tilt" data-tilt><b>4.98<small>ms</small></b><span>单张推理耗时</span><p>ONNX Runtime 在普通 CPU 上的单张耗时。</p></div>
   </div>
 
-  {% if not engine_ok %}
-  <div class="v3-err" style="margin-bottom:28px"><b>模型暂未就绪。</b>{% if engine_error %} {{ engine_error }}{% endif %} 页面与台账仍可浏览，请检查模型权重配置。</div>
-  {% endif %}
-
-  <section class="v3-sec" id="desk">
+  <section class="v3-sec" id="desk" style="margin-top:66px">
     <div class="v3-sec-head">
       <div>
         <h2>开始一项检测</h2>
-        <p>先选择到货批次，再上传一张食材照片。</p>
+        <p>先选到货批次，再把食材照片拖进来。</p>
       </div>
       <a href="{{ url_for('records_page') }}">查看检测台账 →</a>
     </div>
+
+    {% if not engine_ok %}
+    <div class="v3-err" style="margin-bottom:24px"><b>模型暂未就绪。</b>{% if engine_error %} {{ engine_error }}{% endif %} 页面与台账仍可浏览，请检查模型权重配置。</div>
+    {% endif %}
 
     <div class="v3-desk">
       <div class="v3-card">
@@ -83,8 +95,8 @@
           </div>
           <img id="preview" class="v3-preview" alt="食材照片预览" hidden>
 
-          <button class="v3-btn" type="submit" style="width:100%;margin-top:22px" {% if not engine_ok or not batches %}disabled{% endif %}>开始检测</button>
-          <p style="margin:12px 0 0;font-size:13px;color:var(--muted)">置信度低于 {{ '%.0f'|format(threshold*100) }}% 时，结果会被标记为待复核。</p>
+          <button class="v3-btn" type="submit" style="width:100%;margin-top:24px" {% if not engine_ok or not batches %}disabled{% endif %}>开始检测</button>
+          <p style="margin:12px 0 0;font-size:14.5px;color:var(--muted)">置信度低于 {{ '%.0f'|format(threshold*100) }}% 时，结果会被标记为待复核。</p>
         </form>
       </div>
 
@@ -98,37 +110,138 @@
           <p>上传后这里会显示状态判断、各类别概率和 Grad-CAM 热力图。</p>
         </div>
 
-        <div id="result" hidden>
-          <div class="v3-verdict">
-            <span id="vlabel" class="v3-badge"></span>
-            <div class="v3-conf"><b id="vconf"></b><span>模型置信度</span></div>
-          </div>
-          <div class="v3-meta" id="vmeta"></div>
-
-          <div class="v3-label-row"><b>各类别概率</b><span>仅显示前 6 项</span></div>
-          <div class="v3-bars" id="probars"></div>
-
-          <div class="v3-label-row"><b>模型关注区域</b><span>Grad-CAM</span></div>
-          <div class="v3-imgs">
-            <figure><img id="vimg" alt="检测食材原图"><figcaption>上传原图</figcaption></figure>
-            <figure><img id="vcam" alt="Grad-CAM 模型关注区域"><figcaption>注意力热力图</figcaption></figure>
-          </div>
-          <p id="vnote" style="font-size:13px;color:var(--muted);line-height:1.7;margin:0"></p>
-          <a class="v3-btn line sm" href="{{ url_for('records_page') }}" style="margin-top:20px">打开检测台账</a>
+        <div id="result" hidden></div>
+        <div class="res4-actions" id="resActions" hidden>
+          <a class="v3-btn line sm" href="{{ url_for('records_page') }}">打开检测台账</a>
         </div>
       </div>
     </div>
+  </section>
+
+  <section class="bento" id="why">
+    <div class="bento-head">
+      <div>
+        <h2>为什么这样设计</h2>
+        <p>食堂收货要的是快、稳、可追溯，模型和页面都围着这三件事做。</p>
+      </div>
+    </div>
+    <div class="bento-grid">
+      <article class="bento-card dark v4-tilt" data-tilt>
+        <div class="bento-big">4.98<small>ms</small></div>
+        <h3>一张图不到 5 毫秒</h3>
+        <p>MobileNetV3-Small 导出成 ONNX 后跑在普通 CPU 上，1.5 M 参数、6 MB 权重，服务器不需要显卡。</p>
+        <div class="bento-pills"><span>1.5 M 参数</span><span>6.0 MB 权重</span><span>CPU 推理</span></div>
+      </article>
+      <article class="bento-card v4-tilt" data-tilt>
+        <h3>它看的是哪里</h3>
+        <p>Grad-CAM 把模型判断时最依赖的纹理区域涂成暖色，拖一下滑杆就能和原图对比。</p>
+        <div class="bento-art"><img src="{{ url_for('static', filename='img/produce/cam_cucumber.webp') }}" alt="Grad-CAM 热力图示例"></div>
+      </article>
+      <article class="bento-card v4-tilt" data-tilt>
+        <h3>拿不准的，交给人工</h3>
+        <p>置信度低于 60% 的结果不会直接给结论，而是标成待复核，等你在台账里判新鲜或变质。</p>
+        <div class="bento-pills"><span>≥ 60% 自动判定</span><span>＜ 60% 待复核</span></div>
+      </article>
+      <article class="bento-card v4-tilt" data-tilt>
+        <h3>每项结果都挂着批次</h3>
+        <p>检测结果写进台账，可以按食材、状态、日期筛选；看板里按供应商和食材汇总，也能导出 CSV。</p>
+        <div class="bento-pills"><span>检测台账</span><span>质量看板</span><span>CSV 导出</span></div>
+      </article>
+    </div>
+  </section>
+</div>
+
+<section class="journey" id="journey">
+  <div class="journey-in">
+    <div class="journey-copy">
+      <h2>一张照片走完的流程</h2>
+      <p class="journey-sub">往下滚，看这张照片从按下快门到写进台账的全过程。</p>
+      <ol class="journey-steps">
+        <li class="jstep is-active">
+          <b>01</b>
+          <h3>拍照上传</h3>
+          <p>在收货现场拍一张食材照片，或者从样张库里拖一张测试图进来。</p>
+        </li>
+        <li class="jstep">
+          <b>02</b>
+          <h3>模型判断</h3>
+          <p>MobileNetV3-Small 同时给出品类和新鲜度，置信度低于 60% 的样本标成待复核。</p>
+        </li>
+        <li class="jstep">
+          <b>03</b>
+          <h3>热力图复核</h3>
+          <p>Grad-CAM 标出模型最看重的位置，帮你判断它有没有看错地方。</p>
+        </li>
+        <li class="jstep">
+          <b>04</b>
+          <h3>写入台账</h3>
+          <p>结果自动挂到对应批次。按食材、状态、日期都能筛，也能导出 CSV。</p>
+        </li>
+      </ol>
+    </div>
+    <div class="journey-stage" aria-hidden="true">
+      <div class="jpanel is-active">
+        <div class="jp-card">
+          <div class="jp-view">
+            <img src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
+            <i class="jp-scan"></i>
+            <span class="jp-corner tl"></span><span class="jp-corner tr"></span>
+            <span class="jp-corner bl"></span><span class="jp-corner br"></span>
+          </div>
+          <p class="jp-cap">拍一张照，剩下的交给模型</p>
+        </div>
+      </div>
+      <div class="jpanel">
+        <div class="jp-card">
+          <span class="jp-badge">黄瓜 · 新鲜</span>
+          <div class="jp-conf">87.1<small>%</small></div>
+          <p class="jp-cap">模型置信度</p>
+          <div class="jp-bars">
+            <i style="--w:87%"></i>
+            <i style="--w:8%"></i>
+            <i style="--w:3%"></i>
+          </div>
+        </div>
+      </div>
+      <div class="jpanel">
+        <div class="jp-card">
+          <img class="jp-cam" src="{{ url_for('static', filename='img/produce/cam_cucumber.webp') }}" alt="">
+          <p class="jp-cap">颜色越暖，模型越依赖那一块纹理</p>
+        </div>
+      </div>
+      <div class="jpanel">
+        <div class="jp-card">
+          <div class="jp-rows">
+            <div class="jp-rowline"><b>#170</b><span>黄瓜</span><span>新鲜</span><em class="ok sp">合格</em></div>
+            <div class="jp-rowline"><b>#169</b><span>苹果</span><span>新鲜</span><em class="ok sp">合格</em></div>
+            <div class="jp-rowline"><b>#168</b><span>番茄</span><span>变质</span><em class="bad sp">不合格</em></div>
+          </div>
+          <p class="jp-cap">写入台账，按批次随时查回来</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="v4-main">
+  <section class="cta4" data-reveal>
+    <div>
+      <h2>拿一张测试集图片试试</h2>
+      <p>样张库里放着 446 张模型评估用的测试图片，可以按食材和新鲜状态筛，拖一张进检测托盘就能看到模型判断，还能和人工标注对一对。</p>
+    </div>
+    <a class="v3-btn" href="{{ url_for('gallery_page') }}">进入样张库 →</a>
   </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
+<script>window.SH_FOOD_CN = {{ food_map | tojson }};</script>
+<script src="{{ url_for('static', filename='detect.js') }}"></script>
 <script>
 const fileInput = document.getElementById('file');
-const FOOD_CN = {{ food_map | tojson }};
-const STATE_CN = { fresh: '新鲜', rotten: '变质' };
 const preview = document.getElementById('preview');
 const drop = document.getElementById('drop');
+const resultBox = document.getElementById('result');
 
 function showPreview() {
   const file = fileInput.files[0];
@@ -156,7 +269,7 @@ document.getElementById('f').addEventListener('submit', async e => {
     if (!data.ok) throw new Error(data.error || '检测失败');
     render(data);
   } catch (err) {
-    alert('检测失败：' + err.message);
+    if (window.shToast) shToast('检测失败：' + err.message, 'bad'); else alert('检测失败：' + err.message);
   } finally {
     btn.disabled = false;
     btn.textContent = origin;
@@ -165,34 +278,15 @@ document.getElementById('f').addEventListener('submit', async e => {
 
 function render(data) {
   document.getElementById('empty').hidden = true;
-  document.getElementById('result').hidden = false;
-
-  const badge = document.getElementById('vlabel');
-  const stateText = STATE_CN[data.state] || data.state;
-  badge.textContent = (FOOD_CN[data.food] || data.food) + ' · ' + stateText;
-  badge.className = 'v3-badge ' + (data.status === '不合格' ? 'bad' : data.status === '待复核' ? 'warn' : 'ok');
-
-  document.getElementById('vconf').textContent = (data.confidence * 100).toFixed(2) + '%';
-  document.getElementById('vmeta').textContent =
-    data.batch.code + ' · ' + data.batch.supplier + ' · 记录 #' + data.record_id + ' · ' + data.status;
-
-  const top = data.probs.slice().sort((a, b) => b.p - a.p).slice(0, 6);
-  document.getElementById('probars').innerHTML = top.map(item => {
-    const food = FOOD_CN[item.class.split('_')[0]] || item.class.split('_')[0];
-    const st = item.class.endsWith('rotten') ? '变质' : item.class.endsWith('fresh') ? '新鲜' : '';
-    return '<div class="v3-bar"><span>' + food + (st ? ' · ' + st : '') + '</span>' +
-      '<div class="track"><div class="fill" style="width:' + (item.p * 100).toFixed(1) + '%"></div></div>' +
-      '<b>' + (item.p * 100).toFixed(1) + '%</b></div>';
-  }).join('');
-
-  document.getElementById('vimg').src = data.image_url;
-  const cam = document.getElementById('vcam');
-  if (data.cam_url) { cam.src = data.cam_url; cam.parentElement.hidden = false; }
-  else { cam.parentElement.hidden = true; }
-
-  document.getElementById('vnote').textContent = data.status === '待复核'
+  resultBox.hidden = false;
+  const note = data.status === '待复核'
     ? '置信度低于阈值，已标记为待复核，请人工确认后再决定是否入库。'
     : '结果已自动记入台账。判断仅供参考，仍需结合实际观察。';
+  SH.renderResult(resultBox, data, {
+    meta: data.batch.code + ' · ' + data.batch.supplier + ' · 记录 #' + data.record_id + ' · ' + data.status,
+    note: note
+  });
+  document.getElementById('resActions').hidden = false;
 }
 </script>
 {% endblock %}

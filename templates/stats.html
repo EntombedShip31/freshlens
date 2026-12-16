@@ -2,7 +2,7 @@
 {% block title %}统计看板 · 食安慧眼{% endblock %}
 {% block body %}
 <div class="app-page stats-page">
-  <section class="subpage-hero stats-hero"><div class="subpage-hero-copy"><h1>质量看板</h1><p>把每天的检测结果汇总成清晰的质量视图，帮助发现变化、关注异常、安排复核。</p><div class="hero-inline-notes"><span>近 14 日趋势</span><span>分类汇总</span><span>供应来源观察</span></div></div><div class="stats-art" aria-hidden="true"><div class="stats-ring"></div><div class="stats-ring ring-second"></div><div class="stats-bars"><i style="--bar:42%"></i><i style="--bar:65%"></i><i style="--bar:50%"></i><i style="--bar:83%"></i><i style="--bar:69%"></i><i style="--bar:100%"></i><i style="--bar:76%"></i></div><span class="stats-art-dot dot-one"></span><span class="stats-art-dot dot-two"></span><span class="stats-art-dot dot-three"></span><img class="stats-fruit" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt=""></div></section>
+  <header class="page4-head"><div><h1>质量看板</h1><p>把每天的检测结果汇总成清晰的质量视图，帮助发现变化、关注异常、安排复核。</p></div><img class="page4-figure" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt=""></header>
   <div class="section-heading"><div><h2>质量数据总览</h2></div><a class="section-link" href="{{ url_for('records_page') }}">查看检测台账 <span>→</span></a></div>
   <div class="chips dashboard-summary" id="summary"><div class="chip"><span class="metric-icon">◌</span><b>—</b><span>汇总加载中</span><small>正在同步检测数据</small></div></div>
   <div class="grid-2 dashboard-grid">
@@ -47,22 +47,22 @@ function draw(d) {
 
   const AXIS = {
     axisLine:{ lineStyle:{ color:T.line } },
-    axisLabel:{ color:T.dim, fontSize:13 },
+    axisLabel:{ color:T.dim, fontSize:14 },
     splitLine:{ lineStyle:{ color:T.split } },
     axisTick:{ show:false }
   };
   const BASE = {
     backgroundColor:'transparent',
-    textStyle:{ color:T.ink, fontSize:14 },
+    textStyle:{ color:T.ink, fontSize:15 },
     grid:{ left:58, right:24, top:52, bottom:44 },
     tooltip:{ trigger:'axis', backgroundColor:T.tipBg, borderColor:T.tipBorder,
-      textStyle:{ color:T.ink, fontSize:13 }, axisPointer:{ lineStyle:{ color:T.lime, opacity:.4 } } }
+      textStyle:{ color:T.ink, fontSize:15 }, axisPointer:{ lineStyle:{ color:T.lime, opacity:.4 } } }
   };
   const grad = (a, b) => new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset:0, color:a}, {offset:1, color:b}]);
 
   echarts.init(document.getElementById('c1')).setOption({
     ...BASE,
-    legend:{ top:6, right:8, itemWidth:14, itemHeight:8, textStyle:{ color:T.dim, fontSize:13 } },
+    legend:{ top:6, right:8, itemWidth:14, itemHeight:8, textStyle:{ color:T.dim, fontSize:14 } },
     xAxis:{ type:'category', data:d.trend.days.map(x => x.slice(5)), ...AXIS },
     yAxis:{ type:'value', minInterval:1, ...AXIS },
     series:[
@@ -76,11 +76,11 @@ function draw(d) {
   echarts.init(document.getElementById('c2')).setOption({
     ...BASE,
     color:[T.lime, T.red, T.amber],
-    legend:{ bottom:2, left:'center', itemWidth:12, itemHeight:12, textStyle:{ color:T.dim, fontSize:13 } },
+    legend:{ bottom:2, left:'center', itemWidth:12, itemHeight:12, textStyle:{ color:T.dim, fontSize:14 } },
     series:[{ type:'pie', radius:['44%','66%'], center:['50%','48%'],
       data:d.status.map(s => ({ ...s, itemStyle:{ color: ({'合格':T.lime,'不合格':T.red,'待复核':T.amber})[s.name] || T.mint } })),
       itemStyle:{ borderColor:T.panel, borderWidth:3 },
-      label:{ color:T.ink, fontSize:14, formatter:'{b} {d}%' },
+      label:{ color:T.ink, fontSize:15, formatter:'{b} {d}%' },
       labelLine:{ length:8, length2:10, lineStyle:{ color:T.split } } }]
   });
 
@@ -93,7 +93,7 @@ function draw(d) {
     yAxis:{ type:'value', name:'不合格率 %', nameTextStyle:{color:T.dim}, max:100, ...AXIS },
     series:[{ type:'bar', barWidth:'42%', data:frate,
       itemStyle:{ borderRadius:[4,4,0,0], color:grad(T.red + 'D9', T.red + '33') },
-      label:{ show:true, position:'top', color:T.red, fontSize:13, formatter:'{c}%' } }]
+      label:{ show:true, position:'top', color:T.red, fontSize:14, formatter:'{c}%' } }]
   });
 
   const sup = d.supplier.map(x => x.supplier);
@@ -101,11 +101,11 @@ function draw(d) {
   echarts.init(document.getElementById('c4')).setOption({
     ...BASE,
     grid:{ left:58, right:24, top:36, bottom:60 },
-    xAxis:{ type:'category', data:sup, ...AXIS, axisLabel:{ color:T.dim, fontSize:13, rotate:18 } },
+    xAxis:{ type:'category', data:sup, ...AXIS, axisLabel:{ color:T.dim, fontSize:14, rotate:18 } },
     yAxis:{ type:'value', name:'不合格率 %', nameTextStyle:{color:T.dim}, max:100, ...AXIS },
     series:[{ type:'bar', barWidth:'42%', data:srate,
       itemStyle:{ borderRadius:[4,4,0,0], color:grad(T.mint + 'D9', T.mint + '33') },
-      label:{ show:true, position:'top', color:T.mint, fontSize:13, formatter:'{c}%' } }]
+      label:{ show:true, position:'top', color:T.mint, fontSize:14, formatter:'{c}%' } }]
   });
 }
 

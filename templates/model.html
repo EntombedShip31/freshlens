@@ -5,7 +5,6 @@
 <div class="v3-dark">
   <div class="v3-dark-in">
     <section class="v3-hero-dark">
-      <span class="v3-eyebrow" style="color:#30D158"><i style="background:#30D158"></i>模型说明</span>
       <h1>一个 6 MB 的模型，<br>在手机大小的算力上<em>判断新鲜度</em></h1>
       <p>食安慧眼用 MobileNetV3-Small 做 12 类果蔬新鲜度分类，导出为 ONNX 后在普通 CPU 上单张推理约 5 毫秒。下面是它的数据、训练方式和真实测试成绩。</p>
     </section>
@@ -29,15 +28,15 @@
         <div class="v3-card">
           <h3>规模与划分</h3>
           <p class="sub">按 7 : 1.5 : 1.5 分层切分，类别比例在三份中保持一致。</p>
-          <table class="v3-table">
+          <div class="table-scroll"><table class="v3-table">
             <thead><tr><th>划分</th><th>图像数</th><th>用途</th></tr></thead>
             <tbody>
               <tr><td>训练集</td><td class="num">2111</td><td>参数学习</td></tr>
               <tr><td>验证集</td><td class="num">446</td><td>调参、早停</td></tr>
               <tr><td>测试集</td><td class="num">446</td><td>只在最终评估使用</td></tr>
             </tbody>
-          </table>
-          <p style="font-size:13px;line-height:1.7;margin:16px 0 0;color:#86868B">提升分辨率到 256 保留果面纹理细节，训练时随机裁剪到 224 并做水平翻转与颜色抖动。类别不均衡比 1.86，用加权交叉熵处理。</p>
+          </table></div>
+          <p style="font-size:14.5px;line-height:1.75;margin:16px 0 0;color:#86868B">提升分辨率到 256 保留果面纹理细节，训练时随机裁剪到 224 并做水平翻转与颜色抖动。类别不均衡比 1.86，用加权交叉熵处理。</p>
         </div>
 
         <div class="v3-card">
@@ -64,7 +63,7 @@
     </div>
 
     <div class="v3-card" style="padding:8px 4px" data-reveal>
-      <table class="v3-table">
+      <div class="table-scroll wide"><table class="v3-table">
         <thead>
           <tr><th>模型</th><th>准确率</th><th>宏平均 F1</th><th>参数量</th><th>体积</th><th>单张推理</th></tr>
         </thead>
@@ -74,20 +73,20 @@
           <tr><td>随机森林</td><td class="num">84.75%</td><td class="num">0.8539</td><td class="num">—</td><td class="num">—</td><td class="num">13.63 ms</td></tr>
           <tr><td>SVM（RBF 核）</td><td class="num">83.41%</td><td class="num">0.8479</td><td class="num">—</td><td class="num">—</td><td class="num">0.86 ms</td></tr>
         </tbody>
-      </table>
-      <p style="font-size:12.5px;line-height:1.7;color:var(--dim);margin:14px 12px 8px">深度模型为 ONNX Runtime CPU 推理；传统模型为 scikit-learn 预测调用，耗时不含特征提取环节。</p>
+      </table></div>
+      <p style="font-size:13.5px;line-height:1.75;color:var(--dim);margin:14px 12px 8px">深度模型为 ONNX Runtime CPU 推理；传统模型为 scikit-learn 预测调用，耗时不含特征提取环节。</p>
     </div>
 
     <div class="v3-grid-2" style="margin-top:20px">
       <div class="v3-card" data-reveal>
         <h3>为什么部署用小模型</h3>
         <p class="sub">准确率差 1.57 个百分点，体积差 7 倍。</p>
-        <p style="font-size:15px;line-height:1.75;margin:0">ResNet18 的上限更高，但单机部署要的是「跑得稳、装得下、响应快」。MobileNetV3-Small 把参数量压到 1.5 M、权重压到 6.0 MB，在 1.8 GB 内存的服务器上与 Web 服务共存仍有余量，一次请求的模型耗时不到 5 毫秒。</p>
+        <p style="font-size:16.5px;line-height:1.78;margin:0">ResNet18 的上限更高，但单机部署要的是「跑得稳、装得下、响应快」。MobileNetV3-Small 把参数量压到 1.5 M、权重压到 6.0 MB，在 1.8 GB 内存的服务器上与 Web 服务共存仍有余量，一次请求的模型耗时不到 5 毫秒。</p>
       </div>
       <div class="v3-card" data-reveal data-delay="1">
         <h3>与传统方法比</h3>
         <p class="sub">差 11 个百分点以上。</p>
-        <p style="font-size:15px;line-height:1.75;margin:0">随机森林与 RBF-SVM 在同样的图像上只能到 84% 左右，主要错在光照变化与同色系果蔬的混淆。卷积网络靠预训练学到的纹理先验，才把差距拉开。</p>
+        <p style="font-size:16.5px;line-height:1.78;margin:0">随机森林与 RBF-SVM 在同样的图像上只能到 84% 左右，主要错在光照变化与同色系果蔬的混淆。卷积网络靠预训练学到的纹理先验，才把差距拉开。</p>
       </div>
     </div>
   </section>
@@ -109,7 +108,7 @@
           <p class="sub">相同网络、相同数据、相同轮次，只改是否加载 ImageNet 权重。</p>
           <div class="v3-meter"><div class="top"><span>从零训练</span><b>30.72%</b></div><div class="track"><div class="fill" data-w="31" style="background:#86868B"></div></div></div>
           <div class="v3-meter"><div class="top"><span>加载预训练权重</span><b>95.96%</b></div><div class="track"><div class="fill" data-w="96"></div></div></div>
-          <p style="font-size:13px;line-height:1.7;margin:16px 0 0;color:#86868B">3000 张图训不动 1.5 M 参数的网络，从零开始基本停在随机猜测之上一点；预训练把「什么是边缘、纹理、果皮」这部分知识直接带进来。</p>
+          <p style="font-size:14.5px;line-height:1.75;margin:16px 0 0;color:#86868B">3000 张图训不动 1.5 M 参数的网络，从零开始基本停在随机猜测之上一点；预训练把「什么是边缘、纹理、果皮」这部分知识直接带进来。</p>
         </div>
 
         <div class="v3-card" data-reveal data-delay="1">
@@ -118,7 +117,7 @@
           <div class="v3-meter"><div class="top"><span>单级 12 分类 · 准确率</span><b>95.74%</b></div><div class="track"><div class="fill" data-w="95.74" style="background:#86868B"></div></div></div>
           <div class="v3-meter"><div class="top"><span>两级门控 · 准确率</span><b>96.86%</b></div><div class="track"><div class="fill" data-w="96.86"></div></div></div>
           <div class="v3-meter"><div class="top"><span>腐烂类召回 95.74 → 97.03</span><b>97.03%</b></div><div class="track"><div class="fill" data-w="97.03"></div></div></div>
-          <p style="font-size:13px;line-height:1.7;margin:16px 0 0;color:#86868B">对食品安全来说，把变质判成新鲜比反过来严重得多，所以优化目标是腐烂类召回，不是整体准确率。</p>
+          <p style="font-size:14.5px;line-height:1.75;margin:16px 0 0;color:#86868B">对食品安全来说，把变质判成新鲜比反过来严重得多，所以优化目标是腐烂类召回，不是整体准确率。</p>
         </div>
       </div>
     </section>
@@ -149,20 +148,24 @@
       <div class="v3-grid-2">
         <div class="v3-card" data-reveal>
           <h3>只在 6 种食材上验证过</h3>
-          <p style="font-size:14px;line-height:1.75;margin:0;color:#86868B">苹果、香蕉、黄瓜、橙子、土豆、番茄。换成叶菜、肉类、水产，模型没有对应类别，输出不可信。</p>
+          <p style="font-size:15.5px;line-height:1.78;margin:0;color:#86868B">苹果、香蕉、黄瓜、橙子、土豆、番茄。换成叶菜、肉类、水产，模型没有对应类别，输出不可信。</p>
         </div>
         <div class="v3-card" data-reveal data-delay="1">
           <h3>只回答「新鲜 / 变质」</h3>
-          <p style="font-size:14px;line-height:1.75;margin:0;color:#86868B">不做腐烂程度分级，也给不出剩余货架期。轻度机械损伤容易被判成变质，需要人工复核。</p>
+          <p style="font-size:15.5px;line-height:1.78;margin:0;color:#86868B">不做腐烂程度分级，也给不出剩余货架期。轻度机械损伤容易被判成变质，需要人工复核。</p>
         </div>
         <div class="v3-card" data-reveal>
           <h3>对拍摄条件敏感</h3>
-          <p style="font-size:14px;line-height:1.75;margin:0;color:#86868B">强逆光、偏色、严重遮挡都会让置信度下降。系统把低置信度样本标为待复核，而不是硬给结论。</p>
+          <p style="font-size:15.5px;line-height:1.78;margin:0;color:#86868B">强逆光、偏色、严重遮挡都会让置信度下降。系统把低置信度样本标为待复核，而不是硬给结论。</p>
         </div>
         <div class="v3-card" data-reveal data-delay="1">
           <h3>热力图不是证据</h3>
-          <p style="font-size:14px;line-height:1.75;margin:0;color:#86868B">Grad-CAM 显示的是模型输出对哪些像素敏感，可以帮助判断它有没有看错地方，但不能当作判断依据本身。</p>
+          <p style="font-size:15.5px;line-height:1.78;margin:0;color:#86868B">Grad-CAM 显示的是模型输出对哪些像素敏感，可以帮助判断它有没有看错地方，但不能当作判断依据本身。</p>
         </div>
+      </div>
+      <div class="model-cta">
+        <a class="v3-btn" href="{{ url_for('gallery_page') }}">去样张库测一测</a>
+        <a class="v3-btn line" href="{{ url_for('try_page') }}">单图检测</a>
       </div>
     </section>
   </div>
