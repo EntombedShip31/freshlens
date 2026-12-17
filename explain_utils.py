@@ -80,12 +80,28 @@ def overlay_single(rgb: np.ndarray, cam: np.ndarray) -> np.ndarray:
 
 
 def dual_overlay(rgb: np.ndarray, cam_rot: np.ndarray, cam_fresh: np.ndarray) -> np.ndarray:
-    """鲜/腐双色证据图：红=支持变质，绿=支持新鲜。"""
-    base = rgb.astype(np.float32) * 0.68
-    out = base.copy()
-    out[..., 0] += 0.64 * cam_rot          # R: 变质证据
-    out[..., 1] += 0.58 * cam_fresh        # G: 新鲜证据
-    out[..., 2] *= 1.0 - 0.35 * np.maximum(cam_rot, cam_fresh)
+    """鲜/腐双色证据图：红=支持变质，绿=支持新鲜。
+
+    两路 CAM 各自归一到 0~1 后取“净倾向”（rot - fresh）：偏向哪边就叠哪种纯色，
+    底图压暗并轻微去饱和，避免原来红绿相加发黄、整张图都像蒙了一层橙色。
+    """
+    rgb = np.asarray(rgb, dtype=np.float32)
+    rot = np.clip(np.asarray(cam_rot, dtype=np.float32), 0.0, 1.0)
+    fresh = np.clip(np.asarray(cam_fresh, dtype=np.float32), 0.0, 1.0)
+    diff = rot - fresh
+    # 两路 CAM 的差值通常只落在 ±0.3 内，按自身强度拉伸后再上色，红/绿才够明确
+    scale = max(float(np.percentile(np.abs(diff), 99)), 1e-6)
+    d = np.clip(diff / scale, -1.0, 1.0)
+    weight = np.clip((np.abs(d) - 0.04) / 0.96, 0.0, 1.0) ** 0.80
+    weight = np.clip(weight * 1.0, 0.0, 0.84)
+
+    gray = rgb @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    base = rgb * 0.56 + gray[..., None] * 0.16
+
+    red = np.array([0.95, 0.15, 0.16], dtype=np.float32)
+    green = np.array([0.06, 0.76, 0.36], dtype=np.float32)
+    tint = np.where((d > 0)[..., None], red, green)
+    out = base * (1.0 - weight[..., None]) + tint * weight[..., None]
     return np.clip(out, 0, 1)
 
 

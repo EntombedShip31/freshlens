@@ -125,7 +125,7 @@
           '<span><i class="lab-dot rot"></i>支持变质：' + esc(clsLabel(data.cam_dual.rot)) + '</span>' +
           '<span><i class="lab-dot fresh"></i>支持新鲜：' + esc(clsLabel(data.cam_dual.fresh)) + '</span>' +
         '</div>' +
-        '<p class="cmp4-hint">红绿越亮，说明该区域越是模型判断「变质 / 新鲜」的依据</p>';
+        '<p class="cmp4-hint">越红越像变质，越绿越像新鲜；灰暗处无明显倾向</p>';
     }
 
     /* ---------------- 特征通道画廊 */
@@ -155,15 +155,22 @@
     /* ---------------- 深挖工具：遮挡敏感度 / 归因对比 */
     var toolsHtml = '';
     if (data.cam_url) {
-      toolsHtml = '<div class="lab-sec">' +
-        '<div class="lab-sec-head"><b>再往深看</b><span>按需计算</span></div>' +
-        '<div class="lab-btn-row">' +
-          '<button type="button" class="lab-btn primary" data-act="occl">遮挡敏感度测试</button>' +
-          '<button type="button" class="lab-btn" data-act="cmp">对比多种归因方法</button>' +
+      toolsHtml = '<div class="lab-sec lab-deep">' +
+        '<div class="lab-sec-head"><b>进一步验证</b><span>可选 · 点击后才开始计算</span></div>' +
+        '<div class="lab-tools">' +
+          '<section class="lab-tool">' +
+            '<div class="lab-tool-head"><span class="lab-tool-tag">01 · 遮挡测试</span><h4>遮住一块，看模型还认不认</h4></div>' +
+            '<p>把画面切成 7×7 网格，每次遮住一格再重新判断。遮住哪格后置信度掉得最多，就说明模型最依赖那里的画面。</p>' +
+            '<button type="button" class="lab-btn primary" data-act="occl">运行遮挡测试</button>' +
+            '<div class="lab-out" data-role="occl-out"></div>' +
+          '</section>' +
+          '<section class="lab-tool">' +
+            '<div class="lab-tool-head"><span class="lab-tool-tag">02 · 归因对比</span><h4>换几种方法，看它在盯哪</h4></div>' +
+            '<p>不同归因算法各有偏好，放在一起对比，能分清模型是在看食物本身，还是被背景和算法偏差带偏。</p>' +
+            '<button type="button" class="lab-btn" data-act="cmp">对比归因方法</button>' +
+            '<div class="lab-out" data-role="cmp-out"></div>' +
+          '</section>' +
         '</div>' +
-        '<p class="lab-note">遮挡测试把画面分成 7×7 网格，逐格遮住看模型置信度掉多少——和热力图互相印证；归因对比用不同方法解释同一张图。</p>' +
-        '<div class="lab-out" data-role="occl-out"></div>' +
-        '<div class="lab-out" data-role="cmp-out"></div>' +
         '</div>';
     }
 
@@ -299,16 +306,42 @@
       btn.addEventListener('click', function () {
         var old = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = '<span class="lab-spin"></span> 正在逐格遮挡…';
+        btn.innerHTML = '<span class="lab-spin"></span> 正在遮挡 49 个位置…';
         fetch('/api/occlusion', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ image_url: data.image_url })
         }).then(function (r) { return r.json(); }).then(function (res) {
           if (!res.ok) throw new Error(res.error || '计算失败');
-          var md = (res.max_drop || 0) * 100;
-          out.innerHTML = '<div class="res4-label"><b>遮挡敏感度图</b><span>7×7 网格 · 每格遮灰</span></div>' +
-            '<img src="' + esc(res.url) + '" alt="遮挡敏感度图">' +
-            '<p class="lab-note">遮住最敏感的那一格时，模型对原判定的置信度下降 <b>' + md.toFixed(1) + ' 个百分点</b>（原置信度 ' + ((res.base_conf || 0) * 100).toFixed(1) + '%）。颜色越红，说明模型越离不开这里的画面信息。</p>';
+          var drops = res.drops || [];
+          var base = (res.base_conf || 0) * 100;
+          var md = Math.max(0, (res.max_drop || 0) * 100);
+          var after = Math.max(0, base - md);
+          var mr = -1, mc = -1, mv = -Infinity;
+          drops.forEach(function (row, ri) {
+            (row || []).forEach(function (v, ci) {
+              if (v > mv) { mv = v; mr = ri; mc = ci; }
+            });
+          });
+          var pos = mr >= 0 ? '第 ' + (mr + 1) + ' 行 · 第 ' + (mc + 1) + ' 列' : '—';
+          var verdict = md >= 4
+            ? '遮住这块区域后模型明显变犹豫，说明它对这个位置比较依赖。'
+            : md >= 1.5
+              ? '这块区域有一定影响，但不是模型作出判断的唯一依据。'
+              : '单一格子的影响很小，模型更像是综合整张图的线索在判断。';
+          out.innerHTML = '<div class="lab-out-head"><b>遮挡敏感度</b><span>7×7 网格 · 每格遮成灰色后重判</span></div>' +
+            '<div class="lab-deep-grid">' +
+              '<figure class="lab-deep-fig">' +
+                '<img src="' + esc(res.url) + '" alt="遮挡敏感度热力图">' +
+                '<figcaption><span>影响低</span><i></i><span>影响高</span></figcaption>' +
+              '</figure>' +
+              '<div class="lab-deep-side">' +
+                '<div class="lab-kv"><span>原判定置信度</span><b>' + base.toFixed(1) + '%</b></div>' +
+                '<div class="lab-kv"><span>遮住最敏感格后</span><b>' + after.toFixed(1) + '%</b></div>' +
+                '<div class="lab-kv"><span>最大降幅</span><b class="lab-hot">↓ ' + md.toFixed(1) + ' 个百分点</b></div>' +
+                '<div class="lab-kv"><span>最敏感位置</span><b>' + pos + '</b></div>' +
+                '<p class="lab-note">' + verdict + '</p>' +
+              '</div>' +
+            '</div>';
         }).catch(function (err) {
           out.innerHTML = '<p class="lab-note">遮挡测试失败：' + esc(err.message) + '</p>';
         }).finally(function () { btn.disabled = false; btn.innerHTML = old; });
@@ -322,19 +355,27 @@
       btn.addEventListener('click', function () {
         var old = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = '<span class="lab-spin"></span> 正在计算归因…';
+        btn.innerHTML = '<span class="lab-spin"></span> 正在对比归因方法…';
         fetch('/api/cam_compare', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ image_url: data.image_url })
         }).then(function (r) { return r.json(); }).then(function (res) {
           if (!res.ok) throw new Error(res.error || '计算失败');
+          var DESC = {
+            gradcam: '梯度加权，最经典的类别热力图',
+            gradcampp: '改进权重分配，多目标时更稳定',
+            eigen: '无梯度主成分分析，抓最显著响应',
+            scorecam: '遮挡打分加权，更细但计算更慢'
+          };
           var figs = (res.panels || []).map(function (p) {
-            if (!p.url) return '<figure><figcaption>' + esc(p.name) + ' · 不可用</figcaption></figure>';
-            return '<figure><img src="' + esc(p.url) + '" alt="' + esc(p.name) + ' 归因"><figcaption>' + esc(p.name) + '</figcaption></figure>';
+            var cap = '<figcaption><b>' + esc(p.name) + '</b><span>' + esc(DESC[p.key] || '') + '</span></figcaption>';
+            if (!p.url) return '<figure class="lab-cmpfig"><div class="lab-cmp-empty">该方法暂不可用</div>' + cap + '</figure>';
+            return '<figure class="lab-cmpfig"><img src="' + esc(p.url) + '" alt="' + esc(p.name) + ' 归因" loading="lazy">' + cap + '</figure>';
           }).join('');
-          out.innerHTML = '<div class="res4-label"><b>归因方法对比</b><span>' + (res.mode === 'torch' ? '本地 PyTorch · 4 种方法' : '线上轻量模式') + '</span></div>' +
+          var modeText = res.mode === 'torch' ? '本地 PyTorch · 4 种方法' : 'ONNX 轻量引擎 · 2 种方法';
+          out.innerHTML = '<div class="lab-out-head"><b>归因方法对比</b><span>' + modeText + '</span></div>' +
             '<div class="lab-cmpgrid">' + figs + '</div>' +
-            (res.note ? '<p class="lab-note">' + esc(res.note) + '</p>' : '');
+            (res.note ? '<p class="lab-note lab-cmp-note">' + esc(res.note) + '</p>' : '');
         }).catch(function (err) {
           out.innerHTML = '<p class="lab-note">归因对比失败：' + esc(err.message) + '</p>';
         }).finally(function () { btn.disabled = false; btn.innerHTML = old; });
