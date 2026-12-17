@@ -1306,3 +1306,92 @@ html[data-theme="light"] .stats-page .chart-card{background:linear-gradient(180d
   .sample-marquee .sample-thumb{width:68px;height:68px;border-radius:13px}
   .marquee-set{gap:8px;padding-right:8px}
 }
+
+/* ============================================================
+   v8：真实账号登录 / 注册（回问主站统一认证）+ 学院署名
+   ============================================================ */
+.v3-auth-right{flex-direction:column;padding-top:44px;padding-bottom:40px}
+.v3-user{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auth-card{max-width:404px}
+.auth-card-wide{max-width:424px}
+.auth-head h2{margin-bottom:6px}
+.auth-head .sub{margin-bottom:22px}
+.auth-note{margin:0 0 18px;padding:12px 15px;border-radius:13px;font-size:14.5px;line-height:1.6;font-weight:550;background:var(--accent-soft);color:var(--accent)}
+.auth-note.error{background:var(--bad-soft);color:var(--bad)}
+.auth-note[hidden],.auth-hint[hidden]{display:none}
+.v3-auth-card .auth-field{margin-bottom:17px}
+.auth-label-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 9px}
+.auth-label-row label{display:block;margin:0;font-size:14.5px;font-weight:500;color:var(--muted)}
+.auth-link{font-size:14.5px;font-weight:600;color:var(--accent);text-decoration:none;white-space:nowrap}
+.auth-link:hover{text-decoration:underline}
+.auth-input{position:relative}
+.auth-input .ico{position:absolute;left:15px;top:50%;transform:translateY(-50%);width:19px;height:19px;color:var(--muted);pointer-events:none;transition:color .2s}
+.auth-input:focus-within .ico{color:var(--accent)}
+.v3-auth-card .v3-field .auth-input input{
+  height:52px;padding:0 15px 0 45px;border-radius:14px;font-size:16px;background:var(--panel);
+}
+.v3-auth-card .v3-field .auth-input.has-eye input{padding-right:48px}
+.auth-eye{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:11px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:background .2s,color .2s}
+.auth-eye:hover{background:var(--surface);color:var(--ink)}
+.auth-eye svg{width:19px;height:19px}
+.auth-eye .eye-off{display:none}
+.auth-eye.on .eye-on{display:none}
+.auth-eye.on .eye-off{display:block}
+.auth-send{border:0;background:transparent;padding:2px;font-family:inherit;font-size:14.5px;font-weight:650;color:var(--accent);cursor:pointer;white-space:nowrap}
+.auth-send:hover:not(:disabled){text-decoration:underline}
+.auth-send:disabled{color:var(--muted);cursor:not-allowed}
+.auth-hint{margin:8px 0 0;font-size:14px;line-height:1.55;color:var(--muted)}
+.auth-hint.err{color:var(--bad)}
+.auth-hint.ok{color:var(--accent)}
+/* 注册步骤 */
+.auth-steps{list-style:none;display:flex;gap:8px;margin:0 0 20px;padding:0}
+.auth-steps li{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;height:37px;padding:0 8px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:14px;font-weight:550;white-space:nowrap;transition:all .25s}
+.auth-steps .step-n{font-family:var(--mono);font-size:12.5px;opacity:.85}
+.auth-steps li.is-active{border-color:var(--accent);background:var(--panel);color:var(--ink);box-shadow:0 5px 14px rgba(11,122,67,.14)}
+.auth-steps li.is-active .step-n{color:var(--accent)}
+.auth-steps li.is-done{border-color:rgba(11,122,67,.26);background:var(--accent-soft);color:var(--accent)}
+/* 6 格验证码 */
+.code-boxes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.v3-auth-card .v3-field .code-boxes input{
+  height:56px;padding:0;border-radius:13px;text-align:center;font-family:var(--mono);
+  font-size:24px;font-weight:650;background:var(--panel);
+}
+.code-boxes input.filled{border-color:var(--accent-line)}
+.code-boxes input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+/* 密码强度 */
+.pw-meter{display:flex;gap:5px;margin-top:9px}
+.pw-meter i{flex:1;height:5px;border-radius:99px;background:var(--line);transition:background .25s}
+.pw-meter.s1 i.on{background:#D9432F}
+.pw-meter.s2 i.on{background:#E8761C}
+.pw-meter.s3 i.on{background:#D9A400}
+.pw-meter.s4 i.on{background:#0B9B55}
+/* 登录 / 注册按钮 */
+.v3-auth-card .auth-submit{width:100%;margin-top:8px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.auth-submit .arrow{width:18px;height:18px}
+.auth-spin{display:none;width:18px;height:18px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:authSpin .8s linear infinite}
+.auth-submit.loading .auth-spin{display:inline-block}
+.auth-submit.loading .arrow{display:none}
+@keyframes authSpin{to{transform:rotate(360deg)}}
+.v3-auth-alt{margin-top:20px;font-size:14.5px;color:var(--muted);text-align:center}
+.v3-auth-alt a{color:var(--accent);font-weight:600;margin-left:4px;text-decoration:none}
+.v3-auth-alt a:hover{text-decoration:underline}
+.auth-fine{margin:14px 0 0;text-align:center;font-size:13.5px;line-height:1.6;color:var(--muted);opacity:.92}
+/* 四川大学锦江学院署名 */
+.auth-school{display:flex;align-items:center;justify-content:center;gap:11px;margin-top:28px}
+.auth-school-logo{width:46px;height:46px;border-radius:50%;background:#fff;border:1px solid rgba(24,44,30,.1);box-shadow:0 6px 16px rgba(24,44,30,.08);display:grid;place-items:center;flex:none;overflow:hidden}
+.auth-school-logo img{width:37px;height:37px;display:block;object-fit:contain}
+.auth-school-name{font-size:17px;font-weight:650;color:var(--ink);letter-spacing:.02em}
+html[data-theme="dark"] .auth-school-logo{border-color:rgba(255,255,255,.18);box-shadow:0 6px 16px rgba(0,0,0,.35)}
+html[data-theme="dark"] .auth-note.error{background:rgba(255,69,58,.16);color:#FF8A80}
+html[data-theme="dark"] .auth-steps li{background:rgba(255,255,255,.05)}
+@media(max-width:960px){
+  .v3-auth-right{padding:28px 22px 34px}
+  .auth-school{margin-top:24px}
+}
+@media(max-width:420px){
+  .auth-card-wide{max-width:none}
+  .auth-steps li{font-size:13.5px;gap:4px;padding:0 4px}
+  .code-boxes{gap:6px}
+  .v3-auth-card .v3-field .code-boxes input{height:50px;font-size:21px}
+  .auth-school-name{font-size:16px}
+}

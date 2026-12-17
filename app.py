@@ -10,9 +10,13 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import os
 import random
 import re
+import secrets
+import urllib.error
+import urllib.request
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -47,6 +51,9 @@ PUBLIC_MODE = os.environ.get("SHIAN_PUBLIC") == "1"
 # 演示账号：只有一个固定账号，密码可用 SHIAN_ADMIN_PASSWORD 覆盖
 ADMIN_USER = "admin"
 ADMIN_PASSWORD = os.environ.get("SHIAN_ADMIN_PASSWORD", "123456")
+# 统一认证：注册 / 登录直接调用回问主站（therecall.xyz）的账号接口
+RECALL_AUTH_BASE = os.environ.get("RECALL_AUTH_BASE", "https://therecall.xyz").rstrip("/")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "shian-dev-secret")
@@ -221,6 +228,54 @@ def gallery_items() -> list[dict]:
 
 
 # ---------------------------------------------------------------- 页面
+def _recall_auth(path: str, payload: dict, timeout: float = 15.0) -> tuple[int, dict]:
+    """调用回问主站 /api/v1/auth/* 账号接口；网络异常返回 status=0。"""
+    url = f"{RECALL_AUTH_BASE}/api/v1{path}"
+    req = urllib.request.Request(
+        url, data=json.dumps(payload).encode("utf-8"), method="POST",
+        headers={"Content-Type": "application/json", "Accept": "application/json",
+                 "User-Agent": "FreshLens/1.0 (+https://freshlens.therecall.xyz)"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", "replace")
+            body = json.loads(raw) if raw else {}
+            return resp.status, body if isinstance(body, dict) else {}
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", "replace")
+        try:
+            body = json.loads(raw) if raw else {}
+        except ValueError:
+            body = {}
+        return e.code, body if isinstance(body, dict) else {}
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return 0, {"detail": "主站认证服务暂时连不上，请稍后再试。"}
+
+
+def _recall_error(data: dict, fallback: str) -> tuple[str, dict]:
+    errors: dict[str, str] = {}
+    for it in (data.get("errors") or []):
+        if isinstance(it, dict) and it.get("field"):
+            errors[str(it["field"])] = str(it.get("message") or "")
+    msg = data.get("detail") or next((v for v in errors.values() if v), "") or fallback
+    return str(msg), errors
+
+
+def _sync_external_user(email: str, remote: dict | None = None) -> "User":
+    """把主站账号映射成本地用户；本地只保存邮箱和角色，不保存主站密码。"""
+    uname = email.strip().lower()
+    remote = remote or {}
+    role = "管理员" if str(remote.get("role", "")).upper() == "ADMIN" else "检验员"
+    user = User.query.filter_by(username=uname).first()
+    if user is None:
+        user = User(username=uname, password_hash=generate_password_hash(secrets.token_urlsafe(32)), role=role)
+        db.session.add(user)
+    else:
+        user.role = role
+    db.session.commit()
+    return user
+
+
 def _enter(user: "User", next_url: str = "") -> "redirect":
     """写会话并安全跳转，挡住 //evil.com 之类的开放重定向。"""
     session.clear()
@@ -235,20 +290,87 @@ def _enter(user: "User", next_url: str = "") -> "redirect":
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        password = request.form.get("password", "")
-        user = User.query.filter_by(username=username).first()
-        if user and check_password_hash(user.password_hash, password):
-            return _enter(user, request.args.get("next", ""))
-        return render_template("login.html", error="账号或密码不正确")
-    return render_template("login.html")
+    next_url = request.args.get("next", "")
+    if request.method == "GET":
+        if not PUBLIC_MODE and session.get("uid") and session.get("uid") > 0:
+            return redirect(url_for("upload_page"))
+        return render_template("login.html", error=None, username="", next_url=next_url)
+    username = request.form.get("username", "").strip()
+    password = request.form.get("password", "")
+    next_url = request.form.get("next") or next_url
+    if not username or not password:
+        return render_template("login.html", error="请填写邮箱和密码", username=username, next_url=next_url)
+    if "@" in username:
+        # 真实账号：交给回问主站校验，成功后映射成本地用户
+        email = username.lower()
+        status, data = _recall_auth("/auth/login", {"email": email, "password": password})
+        if status in (200, 201) and (data.get("user") or data.get("accessToken")):
+            remote = data.get("user") if isinstance(data.get("user"), dict) else {}
+            return _enter(_sync_external_user(email, remote), next_url)
+        if status == 401:
+            return render_template("login.html", error="邮箱或密码不正确", username=username, next_url=next_url)
+        if status in (400, 422):
+            msg = _recall_error(data, "邮箱或密码不正确")[0]
+            return render_template("login.html", error=msg, username=username, next_url=next_url)
+        msg = str(data.get("detail") or "主站认证服务暂时不可用，请稍后再试。")
+        return render_template("login.html", error=msg, username=username, next_url=next_url)
+    # 兼容本地历史账号（课程演示账号 admin）
+    user = User.query.filter_by(username=username).first()
+    if user and check_password_hash(user.password_hash, password):
+        return _enter(user, next_url)
+    return render_template("login.html", error="账号或密码不正确", username=username, next_url=next_url)
 
 
-@app.route("/register")
+@app.route("/register", methods=["GET", "POST"])
 def register():
-    """演示环境只保留一个固定账号，注册入口统一回到登录页。"""
-    return redirect(url_for("login"))
+    next_url = request.args.get("next", "")
+    if request.method == "GET":
+        if not PUBLIC_MODE and session.get("uid") and session.get("uid") > 0:
+            return redirect(url_for("upload_page"))
+        return render_template("register.html", error=None, field_errors={}, email="", code="", next_url=next_url)
+    email = request.form.get("email", "").strip().lower()
+    code = "".join(ch for ch in request.form.get("code", "") if ch.isdigit())[:6]
+    password = request.form.get("password", "")
+    password2 = request.form.get("password2", "")
+    next_url = request.form.get("next") or next_url
+    fe: dict[str, str] = {}
+    if not EMAIL_RE.match(email):
+        fe["email"] = "请输入有效的邮箱地址"
+    if len(code) != 6:
+        fe["code"] = "请输入 6 位邮箱验证码"
+    if len(password) < 12 or not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
+        fe["password"] = "密码至少 12 位，并同时包含字母和数字"
+    if password != password2:
+        fe["password2"] = "两次输入的密码不一致"
+    if fe:
+        return render_template("register.html", error="请检查下面标出的内容", field_errors=fe,
+                               email=email, code=code, next_url=next_url)
+    # 直接调用回问主站的注册接口，由主站发验证码并创建真实账号
+    status, data = _recall_auth("/auth/register", {"email": email, "password": password, "code": code})
+    if status in (200, 201) and (data.get("user") or data.get("accessToken")):
+        remote = data.get("user") if isinstance(data.get("user"), dict) else {}
+        return _enter(_sync_external_user(email, remote), next_url)
+    msg, errors = _recall_error(data, "注册没有完成，请稍后再试")
+    if status == 409:
+        msg = "这个邮箱已经注册过了，可以直接登录。"
+    return render_template("register.html", error=msg, field_errors=errors,
+                           email=email, code="", next_url=next_url)
+
+
+@app.route("/api/auth/email-code", methods=["POST"])
+def api_email_code():
+    """转发主站的邮箱验证码接口，供注册页“发送验证码”按钮调用。"""
+    payload = request.get_json(silent=True) or request.form
+    email = str(payload.get("email", "")).strip().lower()
+    if not EMAIL_RE.match(email):
+        return jsonify(ok=False, error="请输入有效的邮箱地址"), 400
+    status, data = _recall_auth("/auth/email-code", {"email": email, "purpose": "REGISTER"})
+    if status == 200:
+        return jsonify(ok=True,
+                       message=data.get("message") or "验证码已发送，请检查邮箱（包括垃圾箱）。",
+                       devCode=data.get("devCode") or "")
+    msg = _recall_error(data, "验证码发送失败，请稍后再试")[0]
+    return jsonify(ok=False, error=msg), (status if status >= 400 else 502)
 
 
 @app.route("/logout", methods=["POST"])
