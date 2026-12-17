@@ -108,16 +108,7 @@
     }
   }
   function emailOk() { return EMAIL_RE.test((emailEl.value || '').trim()); }
-  function pwValid(v) { return v.length >= 12 && /[A-Za-z]/.test(v) && /\d/.test(v); }
-  function pwScore(v) {
-    if (!v) return 0;
-    if (!pwValid(v)) return 1;
-    var s = 1;
-    if (/[a-z]/.test(v) && /[A-Z]/.test(v)) s++;
-    if (/[^A-Za-z0-9]/.test(v)) s++;
-    if (v.length >= 16) s++;
-    return Math.min(4, s);
-  }
+  function pwValid(v) { return v.length >= 6 && v.length <= 128; }
   function updateSteps() {
     var conds = [emailOk(), (codeHidden.value || '').length === 6, pwValid(pwEl.value) && pw2El.value === pwEl.value && !!pw2El.value];
     var prefix = 0;
@@ -136,21 +127,13 @@
   }
   function refreshPw(clearErr) {
     var v = pwEl.value;
-    var sc = pwScore(v);
-    var meter = document.getElementById('pwMeter');
-    if (meter) {
-      meter.className = 'pw-meter' + (v ? ' s' + sc : '');
-      Array.prototype.forEach.call(meter.children, function (bar, i) { bar.className = i < sc ? 'on' : ''; });
-    }
     var txt = document.getElementById('pwStrength');
     if (txt) {
-      var labels = ['', '偏弱', '一般', '良好', '很强'];
-      if (!v) { txt.textContent = '至少 12 位，同时包含字母和数字'; txt.className = 'auth-hint'; }
-      else if (!pwValid(v)) { txt.textContent = '密码至少 12 位，同时包含字母和数字'; txt.className = 'auth-hint err'; }
-      else { txt.textContent = '密码强度：' + labels[sc]; txt.className = 'auth-hint ok'; }
+      if (v && !pwValid(v)) { txt.textContent = '密码需为 6 - 128 位'; txt.className = 'auth-hint err'; }
+      else { txt.textContent = '至少 6 位，6 位数字即可'; txt.className = 'auth-hint'; }
     }
     if (clearErr) {
-      if (v && !pwValid(v)) fieldError('password', '密码至少 12 位，并同时包含字母和数字');
+      if (v && !pwValid(v)) fieldError('password', '密码需为 6 - 128 位');
       else fieldError('password', '');
     }
     var hint2 = document.getElementById('pw2Hint');
@@ -509,7 +492,7 @@
   if (pwEl) {
     pwEl.addEventListener('input', function () { refreshPw(true); });
     pwEl.addEventListener('blur', function () {
-      if (pwEl.value && !pwValid(pwEl.value)) fieldError('password', '密码至少 12 位，并同时包含字母和数字');
+      if (pwEl.value && !pwValid(pwEl.value)) fieldError('password', '密码需为 6 - 128 位');
       refreshPw(false);
     });
   }
@@ -523,7 +506,7 @@
     var ok = true;
     if (!emailOk()) { fieldError('email', '请输入有效的邮箱地址'); ok = false; }
     if (syncCode().length !== 6) { fieldError('code', '请输入 6 位邮箱验证码'); ok = false; }
-    if (!pwValid(pwEl.value)) { fieldError('password', '密码至少 12 位，并同时包含字母和数字'); ok = false; }
+    if (!pwValid(pwEl.value)) { fieldError('password', '密码需为 6 - 128 位'); ok = false; }
     if (pwEl.value !== pw2El.value) { fieldError('password2', '两次输入的密码不一致'); ok = false; }
     if (!ok) {
       e.preventDefault();

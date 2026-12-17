@@ -1475,7 +1475,7 @@ html[data-theme="dark"] .captcha-stage{background:#12241A}
   --cur-arrow:url("/static/img/cursors/arrow.svg") 3 2,auto;
   --cur-pointer:url("/static/img/cursors/pointer.svg") 13 2,pointer;
   --cur-grab:url("/static/img/cursors/grab.svg") 15 16,grab;
-  --cur-grabbing:url("/static/img/cursors/grabbing.svg") 15 16,grabbing;
+  --cur-grabbing:url("/static/img/cursors/grabbing.png") 16 16,grabbing;
   --cur-text:url("/static/img/cursors/text.svg") 16 16,text;
   --cur-notallowed:url("/static/img/cursors/not-allowed.svg") 16 16,not-allowed;
 }

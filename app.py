@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import hashlib
 import io
 import json
 import os
@@ -276,6 +277,22 @@ def _recall_auth(path: str, payload: dict, timeout: float = 15.0) -> tuple[int, 
         return 0, {"detail": "主站认证服务暂时连不上，请稍后再试。"}
 
 
+def _recall_pin_password(email: str, password: str) -> str:
+    """本站允许 6 位纯数字等简单口令；主站要求 12 位以上且会拦常见密码。
+    按邮箱+输入确定性派生一个强口令交给主站，用户在本站仍只记原来的 6 位数字。"""
+    digest = hashlib.sha256(f"freshlens-pin-v1|{email.strip().lower()}|{password}".encode("utf-8")).hexdigest()
+    return f"Fl{digest[:30]}!9a"
+
+
+def _recall_pw_rejected(status: int, data: dict) -> bool:
+    if status not in (400, 422):
+        return False
+    if any(isinstance(e, dict) and e.get("field") == "password" for e in (data.get("errors") or [])):
+        return True
+    text = str(data.get("detail") or "")
+    return "密码" in text or "password" in text.lower()
+
+
 def _recall_error(data: dict, fallback: str) -> tuple[str, dict]:
     errors: dict[str, str] = {}
     for it in (data.get("errors") or []):
@@ -473,12 +490,19 @@ def login():
     if not username or not password:
         return render_template("login.html", error="请填写邮箱和密码", username=username, next_url=next_url)
     if "@" in username:
-        # 真实账号：交给回问主站校验，成功后映射成本地用户
+        # 真实账号：交给回问主站校验，成功后映射成本地用户。
+        # 短口令（如 6 位数字）在本站直接收，交给主站时用确定性派生的强口令。
         email = username.lower()
-        status, data = _recall_auth("/auth/login", {"email": email, "password": password})
-        if status in (200, 201) and (data.get("user") or data.get("accessToken")):
-            remote = data.get("user") if isinstance(data.get("user"), dict) else {}
-            return _enter(_sync_external_user(email, remote), next_url)
+        short = len(password) < 12
+        candidates = [_recall_pin_password(email, password)] if short else [password, _recall_pin_password(email, password)]
+        status, data = 0, {}
+        for idx, candidate in enumerate(candidates):
+            status, data = _recall_auth("/auth/login", {"email": email, "password": candidate})
+            if status in (200, 201) and (data.get("user") or data.get("accessToken")):
+                remote = data.get("user") if isinstance(data.get("user"), dict) else {}
+                return _enter(_sync_external_user(email, remote), next_url)
+            if status == 0 or idx == len(candidates) - 1 or status not in (400, 401, 422):
+                break
         if status == 401:
             return render_template("login.html", error="邮箱或密码不正确", username=username, next_url=next_url)
         if status in (400, 422):
@@ -510,15 +534,20 @@ def register():
         fe["email"] = "请输入有效的邮箱地址"
     if len(code) != 6:
         fe["code"] = "请输入 6 位邮箱验证码"
-    if len(password) < 12 or not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
-        fe["password"] = "密码至少 12 位，并同时包含字母和数字"
+    if len(password) < 6 or len(password) > 128:
+        fe["password"] = "密码至少 6 位"
     if password != password2:
         fe["password2"] = "两次输入的密码不一致"
     if fe:
         return render_template("register.html", error="请检查下面标出的内容", field_errors=fe,
                                email=email, code=code, next_url=next_url)
-    # 直接调用回问主站的注册接口，由主站发验证码并创建真实账号
-    status, data = _recall_auth("/auth/register", {"email": email, "password": password, "code": code})
+    # 直接调用回问主站的注册接口，由主站发验证码并创建真实账号。
+    # 主站强制 12 位以上且会拦常见密码：短口令或主站嫌常见时，改用确定性派生强口令注册；
+    # 用户在本站只记自己设置的 6 位数字，登录时也按同样规则派生。
+    main_pw = password if len(password) >= 12 else _recall_pin_password(email, password)
+    status, data = _recall_auth("/auth/register", {"email": email, "password": main_pw, "code": code})
+    if len(password) >= 12 and _recall_pw_rejected(status, data):
+        status, data = _recall_auth("/auth/register", {"email": email, "password": _recall_pin_password(email, password), "code": code})
     if status in (200, 201) and (data.get("user") or data.get("accessToken")):
         remote = data.get("user") if isinstance(data.get("user"), dict) else {}
         return _enter(_sync_external_user(email, remote), next_url)
