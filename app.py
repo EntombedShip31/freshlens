@@ -1104,8 +1104,8 @@ def api_cam_compare():
         out.append(item)
     mode = "torch" if ENGINE.__class__.__name__ == "FreshnessEngine" else "onnx"
     return jsonify({"ok": True, "panels": out, "mode": mode, "complete": mode == "torch",
-                    "note": "" if mode == "torch" else "当前使用 ONNX 轻量引擎，提供 Grad-CAM 与 EigenCAM 两种结果；"
-                            "Grad-CAM++ 与 ScoreCAM 需在本地 PyTorch 运行时查看。"})
+                    "note": "" if mode == "torch" else "当前服务器使用 ONNX 引擎，展示 Grad-CAM 与 EigenCAM；"
+                            "切换到 PyTorch 引擎可查看 Grad-CAM++ 与 ScoreCAM。"})
 
 
 @app.route("/media/<path:filename>")

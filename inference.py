@@ -107,14 +107,20 @@ class FreshnessEngine:
         return out
 
     def dual_cam_overlay(self, img: Image.Image, out_path: str | Path) -> dict:
-        """鲜/腐双色证据图：红=支持最强变质类，绿=支持最强新鲜类。"""
+        """鲜/腐双色证据图：红=同一食材的变质类，绿=新鲜类。"""
         logits, feats = self._features_and_logits(img)
         e = np.exp(logits - logits.max())
         probs = e / e.sum()
         rot_ids = [i for i, c in enumerate(self.classes) if c.endswith("_rotten")]
         fresh_ids = [i for i in range(len(self.classes)) if i not in rot_ids]
-        rot_idx = max(rot_ids, key=lambda i: probs[i]) if rot_ids else int(probs.argmax())
-        fresh_idx = max(fresh_ids, key=lambda i: probs[i]) if fresh_ids else int(probs.argmax())
+        pred_cls = self.classes[int(probs.argmax())]
+        food = pred_cls[:-6] if pred_cls.endswith("_fresh") else (pred_cls[:-7] if pred_cls.endswith("_rotten") else "")
+        if food and (food + "_rotten") in self.classes and (food + "_fresh") in self.classes:
+            rot_idx = self.classes.index(food + "_rotten")
+            fresh_idx = self.classes.index(food + "_fresh")
+        else:
+            rot_idx = max(rot_ids, key=lambda i: probs[i]) if rot_ids else int(probs.argmax())
+            fresh_idx = max(fresh_ids, key=lambda i: probs[i]) if fresh_ids else int(probs.argmax())
         head = self._head()
         size = self.img_size
         c_rot = resize_float(analytic_cam(feats, head, rot_idx), size)

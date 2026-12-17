@@ -119,13 +119,13 @@
     /* ---------------- 双色证据图 */
     var dualHtml = '';
     if (data.cam_dual && data.cam_dual.url) {
-      dualHtml = '<div class="res4-label"><b>鲜腐双色证据图</b><span>红 = 变质证据 · 绿 = 新鲜证据</span></div>' +
+      dualHtml = '<div class="res4-label"><b>鲜腐双色证据图</b><span>红 = 变质线索 · 绿 = 新鲜线索</span></div>' +
         cmpHtml(data.image_url, data.cam_dual.url, '双色热力图') +
         '<div class="lab-dual-legend">' +
-          '<span><i class="lab-dot rot"></i>支持变质：' + esc(clsLabel(data.cam_dual.rot)) + '</span>' +
-          '<span><i class="lab-dot fresh"></i>支持新鲜：' + esc(clsLabel(data.cam_dual.fresh)) + '</span>' +
+          '<span><i class="lab-dot rot"></i>红 · 偏向「' + esc(clsLabel(data.cam_dual.rot)) + '」</span>' +
+          '<span><i class="lab-dot fresh"></i>绿 · 偏向「' + esc(clsLabel(data.cam_dual.fresh)) + '」</span>' +
         '</div>' +
-        '<p class="cmp4-hint">越红越像变质，越绿越像新鲜；灰暗处无明显倾向</p>';
+        '<p class="cmp4-hint">越红越像变质，越绿越像新鲜；灰暗处说明两种倾向都不明显</p>';
     }
 
     /* ---------------- 特征通道画廊 */
@@ -152,22 +152,27 @@
         '<div class="lab-neighbors">' + cards2 + '</div>';
     }
 
-    /* ---------------- 深挖工具：遮挡敏感度 / 归因对比 */
+    /* ---------------- 深挖工具：遮挡测试 / 归因对比 */
     var toolsHtml = '';
     if (data.cam_url) {
       toolsHtml = '<div class="lab-sec lab-deep">' +
-        '<div class="lab-sec-head"><b>进一步验证</b><span>可选 · 点击后才开始计算</span></div>' +
+        '<div class="lab-sec-head"><b>进一步验证</b><span>按需计算 · 点按钮才开始</span></div>' +
+        '<p class="lab-deep-lead">热力图说明模型在看哪里。下面两步再确认：挡住关键区域，它还认不认？换一种归因方法，它盯的还是同一处吗？</p>' +
         '<div class="lab-tools">' +
           '<section class="lab-tool">' +
-            '<div class="lab-tool-head"><span class="lab-tool-tag">01 · 遮挡测试</span><h4>遮住一块，看模型还认不认</h4></div>' +
-            '<p>把画面切成 7×7 网格，每次遮住一格再重新判断。遮住哪格后置信度掉得最多，就说明模型最依赖那里的画面。</p>' +
-            '<button type="button" class="lab-btn primary" data-act="occl">运行遮挡测试</button>' +
+            '<div class="lab-tool-top">' +
+              '<div class="lab-tool-title"><span class="lab-tool-tag">遮挡测试 · 7 × 7</span><h4>遮住一块，看模型还认不认</h4></div>' +
+              '<button type="button" class="lab-btn primary" data-act="occl">运行遮挡测试</button>' +
+            '</div>' +
+            '<p>把画面切成 7 × 7 网格，每次用灰色盖住一格再重新判断。遮住哪一格后置信度掉得最多，就说明模型最依赖那里的画面。</p>' +
             '<div class="lab-out" data-role="occl-out"></div>' +
           '</section>' +
           '<section class="lab-tool">' +
-            '<div class="lab-tool-head"><span class="lab-tool-tag">02 · 归因对比</span><h4>换几种方法，看它在盯哪</h4></div>' +
-            '<p>不同归因算法各有偏好，放在一起对比，能分清模型是在看食物本身，还是被背景和算法偏差带偏。</p>' +
-            '<button type="button" class="lab-btn" data-act="cmp">对比归因方法</button>' +
+            '<div class="lab-tool-top">' +
+              '<div class="lab-tool-title"><span class="lab-tool-tag">归因对比</span><h4>换几种方法，看它在盯哪</h4></div>' +
+              '<button type="button" class="lab-btn line" data-act="cmp">对比归因方法</button>' +
+            '</div>' +
+            '<p>同一次判断，用不同归因方法各画一张热力图。几张图都指向同一块区域，说明模型确实在看食物本身；如果各有各的重点，就要留意背景或算法偏差。</p>' +
             '<div class="lab-out" data-role="cmp-out"></div>' +
           '</section>' +
         '</div>' +
@@ -324,24 +329,25 @@
           });
           var pos = mr >= 0 ? '第 ' + (mr + 1) + ' 行 · 第 ' + (mc + 1) + ' 列' : '—';
           var verdict = md >= 4
-            ? '遮住这块区域后模型明显变犹豫，说明它对这个位置比较依赖。'
+            ? '遮住这一格后置信度明显下降，模型对这块区域依赖较强。'
             : md >= 1.5
-              ? '这块区域有一定影响，但不是模型作出判断的唯一依据。'
-              : '单一格子的影响很小，模型更像是综合整张图的线索在判断。';
-          out.innerHTML = '<div class="lab-out-head"><b>遮挡敏感度</b><span>7×7 网格 · 每格遮成灰色后重判</span></div>' +
+              ? '遮住这一格后置信度小幅下降，模型会参考这块区域，但不是唯一依据。'
+              : '遮住任意一格的影响都很小，模型更像是综合整张图的线索判断。';
+          out.innerHTML = '<div class="lab-out-head"><b>遮挡测试结果</b><span>7 × 7 网格 · 逐格遮灰再判断</span></div>' +
             '<div class="lab-deep-grid">' +
               '<figure class="lab-deep-fig">' +
                 '<img src="' + esc(res.url) + '" alt="遮挡敏感度热力图">' +
                 '<figcaption><span>影响低</span><i></i><span>影响高</span></figcaption>' +
               '</figure>' +
               '<div class="lab-deep-side">' +
-                '<div class="lab-kv"><span>原判定置信度</span><b>' + base.toFixed(1) + '%</b></div>' +
+                '<div class="lab-kv"><span>遮挡前置信度</span><b>' + base.toFixed(1) + '%</b></div>' +
                 '<div class="lab-kv"><span>遮住最敏感格后</span><b>' + after.toFixed(1) + '%</b></div>' +
-                '<div class="lab-kv"><span>最大降幅</span><b class="lab-hot">↓ ' + md.toFixed(1) + ' 个百分点</b></div>' +
-                '<div class="lab-kv"><span>最敏感位置</span><b>' + pos + '</b></div>' +
-                '<p class="lab-note">' + verdict + '</p>' +
+                '<div class="lab-kv"><span>最大下降</span><b class="lab-hot">↓ ' + md.toFixed(1) + ' 个百分点</b></div>' +
+                '<div class="lab-kv"><span>最敏感格子</span><b>' + pos + '</b></div>' +
+                '<p class="lab-verdict">' + verdict + '</p>' +
               '</div>' +
-            '</div>';
+            '</div>' +
+            '<p class="lab-out-foot">遮挡测试按单视角逐格评分，与顶部多视角平均置信度可能相差零点几。</p>';
         }).catch(function (err) {
           out.innerHTML = '<p class="lab-note">遮挡测试失败：' + esc(err.message) + '</p>';
         }).finally(function () { btn.disabled = false; btn.innerHTML = old; });
@@ -362,17 +368,17 @@
         }).then(function (r) { return r.json(); }).then(function (res) {
           if (!res.ok) throw new Error(res.error || '计算失败');
           var DESC = {
-            gradcam: '梯度加权，最经典的类别热力图',
-            gradcampp: '改进权重分配，多目标时更稳定',
-            eigen: '无梯度主成分分析，抓最显著响应',
-            scorecam: '遮挡打分加权，更细但计算更慢'
+            gradcam: '梯度加权 · 最常用的类别热力图',
+            gradcampp: '改进权重分配 · 多目标时更稳定',
+            eigen: '无梯度主成分 · 抓最显著响应',
+            scorecam: '遮挡打分加权 · 更细但更慢'
           };
           var figs = (res.panels || []).map(function (p) {
             var cap = '<figcaption><b>' + esc(p.name) + '</b><span>' + esc(DESC[p.key] || '') + '</span></figcaption>';
             if (!p.url) return '<figure class="lab-cmpfig"><div class="lab-cmp-empty">该方法暂不可用</div>' + cap + '</figure>';
             return '<figure class="lab-cmpfig"><img src="' + esc(p.url) + '" alt="' + esc(p.name) + ' 归因" loading="lazy">' + cap + '</figure>';
           }).join('');
-          var modeText = res.mode === 'torch' ? '本地 PyTorch · 4 种方法' : 'ONNX 轻量引擎 · 2 种方法';
+          var modeText = res.mode === 'torch' ? 'PyTorch 引擎 · 4 种方法' : 'ONNX 引擎 · 2 种方法';
           out.innerHTML = '<div class="lab-out-head"><b>归因方法对比</b><span>' + modeText + '</span></div>' +
             '<div class="lab-cmpgrid">' + figs + '</div>' +
             (res.note ? '<p class="lab-note lab-cmp-note">' + esc(res.note) + '</p>' : '');
