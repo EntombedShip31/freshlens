@@ -1480,16 +1480,19 @@ html[data-theme="dark"] .captcha-stage{background:#12241A}
   --cur-notallowed:url("/static/img/cursors/not-allowed.svg") 16 16,not-allowed;
 }
 html,body{cursor:var(--cur-arrow)}
+label,input[type="date"],input[type="time"],input[type="datetime-local"],input[type="month"],input[type="week"],
+.bres-tile.fail,.filter-control{cursor:var(--cur-arrow)!important}
+.v3-select,.v3-select-menu{cursor:var(--cur-pointer)!important}
 a,area,button,summary,select,[role="button"],[onclick],label[for],
 input[type="checkbox"],input[type="radio"],input[type="file"],input[type="submit"],input[type="button"],input[type="reset"],input[type="range"],
 .auth-eye,.auth-send,.captcha-act,.v3-icon-btn,.v3-btn,.v3-link-btn,.v3-pill-btn,.v3-select-btn,.v3-select-menu button,
 .lab-btn,.lab-expand,.lab-select,.lab-toggle,.lab-out label,.theme-btn,.tray-toggle,.chip4,.drop,.v3-drop,.fill-demo,
-.bres-tile,.ch-choices button,.gal-random,.stage-clear,.stage-del,.review-form .mini,.sample-thumb,.gal-card,.sample-chip,
+.bres-tile,.ch-choices button,.gal-random,.stage-clear,.stage-del,.review-form .mini,.sample-chip,
 [class*="-btn"]:not(:disabled),[class*="chip"]:not(input){cursor:var(--cur-pointer)!important}
 input:not([type]),input[type="text"],input[type="email"],input[type="password"],input[type="number"],input[type="search"],input[type="tel"],input[type="url"],textarea{cursor:var(--cur-text)!important}
-.login-stage img[data-fruit],.cmp4,.cmp4 input[type="range"],.captcha-slider{cursor:var(--cur-grab)!important}
-.login-stage img[data-fruit].dragging,.stall.grabbing,.cmp4:active,.cmp4 input[type="range"]:active,
-.captcha-slider.dragging,.captcha-slider:active,.captcha-thumb{cursor:var(--cur-grabbing)!important}
+.stall,.login-stage img[data-fruit],.cmp4,.cmp4 input[type="range"],.captcha-slider,.gal-card,.sample-thumb{cursor:var(--cur-grab)!important}
+.stall.grabbing,.stall:active,.login-stage img[data-fruit].dragging,.cmp4:active,.cmp4 input[type="range"]:active,
+.captcha-slider.dragging,.captcha-slider:active,.captcha-thumb,.gal-card:active,.sample-thumb:active{cursor:var(--cur-grabbing)!important}
 button:disabled,input:disabled,select:disabled,textarea:disabled,.auth-send:disabled,.v3-btn:disabled{cursor:var(--cur-notallowed)!important}
 
 @media(max-width:960px){
