@@ -107,12 +107,12 @@
     /* ---------------- 换类别看热力图 */
     var camTools = '';
     if (data.cam_url && data.classes && data.classes.length) {
-      var cur = data.cam_meta && typeof data.cam_meta.index === 'number' ? data.cam_meta.index : data.index;
+      var cur = data.cam_meta && typeof data.cam_meta.index === 'number' ? data.cam_meta.index : data.classes.indexOf(data.label);
       var optsHtml = data.classes.map(function (c, i) {
         return '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + esc(clsLabel(c)) + '</option>';
       }).join('');
-      camTools = '<div class="lab-cam-tools"><label for="labCamSel">换一个类别看热力图</label>' +
-        '<select class="lab-select" id="labCamSel" data-role="cam-class">' + optsHtml + '</select>' +
+      camTools = '<div class="lab-cam-tools"><span class="lab-cam-label">换一个类别看热力图</span>' +
+        '<select class="lab-select" data-role="cam-class" aria-label="换一个类别看热力图">' + optsHtml + '</select>' +
         '<span data-role="cam-class-note"></span></div>';
     }
 
@@ -167,6 +167,33 @@
         '</div>';
     }
 
+    /* ---------------- 标签页：结果拆成 概览 / 热力图 / 特征 / 深挖 */
+    var overviewHtml = viewsHtml +
+      '<div class="res4-label"><b>鲜腐拔河 · 类别概率</b><span>p_rot = ' + pRot.toFixed(2) + '</span></div>' +
+      tugHtml +
+      '<div class="bars4 lab-allbars">' + bars + '</div>' + probHead;
+
+    var camPanelHtml = '<div class="res4-label"><b>模型关注区域</b><span>Grad-CAM</span></div>' +
+      cam + camTools;
+
+    var featurePanelHtml = galleryHtml + nearHtml;
+
+    var panels = [
+      { key: 'overview', name: '概览', html: overviewHtml },
+      { key: 'cam', name: '热力图', html: camPanelHtml }
+    ];
+    if (dualHtml) panels.push({ key: 'dual', name: '双色', html: dualHtml });
+    if (galleryHtml || nearHtml) panels.push({ key: 'feature', name: '特征', html: featurePanelHtml });
+    if (toolsHtml) panels.push({ key: 'deep', name: '深挖', html: toolsHtml });
+
+    var tabBtns = panels.map(function (p, i) {
+      return '<button type="button" role="tab" class="lab-tab' + (i === 0 ? ' on' : '') + '" data-tab="' + p.key + '"' +
+        ' aria-selected="' + (i === 0 ? 'true' : 'false') + '">' + esc(p.name) + '</button>';
+    }).join('');
+    var tabPanes = panels.map(function (p, i) {
+      return '<div class="lab-panel" role="tabpanel" data-pane="' + p.key + '"' + (i === 0 ? '' : ' hidden') + '>' + p.html + '</div>';
+    }).join('');
+
     box.innerHTML =
       '<div class="res4">' +
         '<div class="res4-head">' +
@@ -178,18 +205,33 @@
           '</div>' +
         '</div>' +
         truth +
-        viewsHtml +
-        '<div class="res4-label"><b>鲜腐拔河 · 类别概率</b><span>p_rot = ' + pRot.toFixed(2) + '</span></div>' +
-        tugHtml +
-        '<div class="bars4 lab-allbars">' + bars + '</div>' + probHead +
-        '<div class="res4-label"><b>模型关注区域</b><span>Grad-CAM</span></div>' +
-        cam + camTools +
-        dualHtml +
-        galleryHtml +
-        nearHtml +
-        toolsHtml +
+        '<div class="lab-tabs" role="tablist" aria-label="检测结果分区">' + tabBtns + '</div>' +
+        '<div class="lab-panes">' + tabPanes + '</div>' +
         (opts.note ? '<p class="res4-note">' + esc(opts.note) + '</p>' : '') +
       '</div>';
+
+    /* ---------------- 标签页切换 */
+    var tabEls = box.querySelectorAll('.lab-tab');
+    Array.prototype.forEach.call(tabEls, function (btn, idx) {
+      btn.addEventListener('click', function () {
+        var key = btn.getAttribute('data-tab');
+        Array.prototype.forEach.call(tabEls, function (b) {
+          var on = b === btn;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        Array.prototype.forEach.call(box.querySelectorAll('.lab-panel'), function (pane) {
+          pane.hidden = pane.getAttribute('data-pane') !== key;
+        });
+      });
+      btn.addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        var next = tabEls[(idx + (e.key === 'ArrowRight' ? 1 : -1) + tabEls.length) % tabEls.length];
+        next.focus();
+        next.click();
+      });
+    });
 
     /* ---------------- 置信度圆环动画 */
     var fg = box.querySelector('.ring4 .r-fg');
