@@ -1473,9 +1473,11 @@ html[data-theme="dark"] .captcha-stage{background:#12241A}
 /* —— 水果主题鼠标光标套件 —— */
 :root{
   --cur-arrow:url("/static/img/cursors/arrow.svg") 3 2,auto;
-  --cur-pointer:url("/static/img/cursors/pointer.svg") 10 3,pointer;
-  --cur-grab:url("/static/img/cursors/grab.svg") 16 17,grab;
+  --cur-pointer:url("/static/img/cursors/pointer.svg") 13 2,pointer;
+  --cur-grab:url("/static/img/cursors/grab.svg") 15 16,grab;
+  --cur-grabbing:url("/static/img/cursors/grabbing.svg") 15 16,grabbing;
   --cur-text:url("/static/img/cursors/text.svg") 16 16,text;
+  --cur-notallowed:url("/static/img/cursors/not-allowed.svg") 16 16,not-allowed;
 }
 html,body{cursor:var(--cur-arrow)}
 a,area,button,summary,select,[role="button"],[onclick],label[for],
@@ -1485,10 +1487,10 @@ input[type="checkbox"],input[type="radio"],input[type="file"],input[type="submit
 .bres-tile,.ch-choices button,.gal-random,.stage-clear,.stage-del,.review-form .mini,.sample-thumb,.gal-card,.sample-chip,
 [class*="-btn"]:not(:disabled),[class*="chip"]:not(input){cursor:var(--cur-pointer)!important}
 input:not([type]),input[type="text"],input[type="email"],input[type="password"],input[type="number"],input[type="search"],input[type="tel"],input[type="url"],textarea{cursor:var(--cur-text)!important}
-.login-stage img[data-fruit],.login-stage img[data-fruit].dragging,
-.cmp4,.cmp4 input[type="range"],.cmp4:active,.cmp4 input[type="range"]:active,
-.captcha-slider,.captcha-thumb{cursor:var(--cur-grab)!important}
-button:disabled,input:disabled,select:disabled,textarea:disabled,.auth-send:disabled,.v3-btn:disabled{cursor:not-allowed!important}
+.login-stage img[data-fruit],.cmp4,.cmp4 input[type="range"],.captcha-slider{cursor:var(--cur-grab)!important}
+.login-stage img[data-fruit].dragging,.stall.grabbing,.cmp4:active,.cmp4 input[type="range"]:active,
+.captcha-slider.dragging,.captcha-slider:active,.captcha-thumb{cursor:var(--cur-grabbing)!important}
+button:disabled,input:disabled,select:disabled,textarea:disabled,.auth-send:disabled,.v3-btn:disabled{cursor:var(--cur-notallowed)!important}
 
 @media(max-width:960px){
   main.main-auth{padding:10px 12px 30px}
