@@ -1,4 +1,4 @@
-[设备] NVIDIA GeForce RTX 4060 Laptop GPU | torch 2.15.0+cu132 | CUDA 13.2
+[设备] CUDA GPU | torch 2.15.0+cu132 | CUDA 13.2
 [数据] 类别 12：['apple_fresh', 'apple_rotten', 'banana_fresh', 'banana_rotten', 'cucumber_fresh', 'cucumber_rotten', 'orange_fresh', 'orange_rotten', 'potato_fresh', 'potato_rotten', 'tomato_fresh', 'tomato_rotten']
 [数据] 训练集 2111 张
 [数据] 验证集 446 张
