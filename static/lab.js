@@ -28,8 +28,8 @@
   }
 
   Promise.all([
-    fetch('/static/data/eval.json').then(function (r) { return r.json(); }),
-    fetch('/static/data/atlas.json').then(function (r) { return r.json(); })
+    fetch('/static/data/eval.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }),
+    fetch('/static/data/atlas.json', { cache: 'no-cache' }).then(function (r) { return r.json(); })
   ]).then(function (res) { init(res[0], res[1]); }).catch(function (err) {
     root.insertAdjacentHTML('beforeend', '<p class="lab-note">图表数据加载失败：' + esc(err.message) + '</p>');
   });

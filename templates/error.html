@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} {{ title }} · 食安慧眼{% endblock %}
+{% block body %}
+<div class="app-page error-page">
+  <section class="card error-card">
+    <span class="error-code">{{ code }}</span>
+    <h1>{{ title }}</h1>
+    <p>{{ message }}</p>
+    <div class="v3-actions">
+      <a class="v3-btn" href="{{ url_for('upload_page') }}">返回批次检测</a>
+      {% if not session.uid %}<a class="v3-btn line" href="{{ url_for('login') }}">去登录</a>{% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

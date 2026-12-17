@@ -62,7 +62,9 @@
 
         <details class="v3-details">
           <summary>＋ 创建新的到货批次</summary>
+          <p class="sub" style="margin:10px 0 0">也可以在 <a href="{{ url_for('batches_page') }}">到货批次</a> 页面查看全部批次与检测统计。</p>
           <form class="inner" method="post" action="{{ url_for('new_batch') }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
             <div class="v3-field"><label>批次编码</label><input type="text" name="code" required maxlength="64" placeholder="BT{{ today | replace('-', '') }}-01"></div>
             <div class="v3-field"><label>供应商</label><input type="text" name="supplier" required maxlength="64" placeholder="川府菜篮子"></div>
             <div class="v3-field"><label>品类</label><select name="food">{% for k, v in food_map.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
@@ -383,8 +385,8 @@
 
 {% block scripts %}
 <script>window.SH_FOOD_CN = {{ food_map | tojson }};</script>
-<script src="{{ url_for('static', filename='vendor/jszip.min.js') }}"></script>
-<script src="{{ url_for('static', filename='detect.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/jszip.min.js', v=asset_v) }}"></script>
+<script src="{{ url_for('static', filename='detect.js', v=asset_v) }}"></script>
 <script>
 (function () {
   const MAX_FILES = 20;
@@ -589,6 +591,9 @@
     resActions.hidden = false;
   }
 
+  let cancelRequested = false;
+  let activeController = null;
+
   function renderLoading(n) {
     emptyBox.hidden = true;
     resActions.hidden = true;
@@ -596,10 +601,37 @@
     resultBox.innerHTML =
       '<div class="bres-loading" role="status">' +
         '<div class="bres-spin" aria-hidden="true"></div>' +
-        '<b>正在逐张分析 ' + n + ' 张图片…</b>' +
-        '<p>模型正在推理并生成 Grad-CAM 热力图，完成后会一次性写入台账。</p>' +
-        '<div class="bres-bar"><i></i></div>' +
+        '<b id="batchLoadingTitle">正在逐张分析 ' + n + ' 张图片…</b>' +
+        '<p id="batchLoadingFile">模型正在推理并生成 Grad-CAM 热力图，每张完成后立即写入台账。</p>' +
+        '<div class="bres-progress">' +
+          '<div class="bres-progress-bar"><i id="batchProgressBar"></i></div>' +
+          '<div class="bres-progress-row"><span id="batchProgressText">0 / ' + n + '</span>' +
+          '<button type="button" class="bres-cancel" id="batchCancel">取消剩余</button></div>' +
+        '</div>' +
       '</div>';
+    const c = document.getElementById('batchCancel');
+    if (c) c.addEventListener('click', function () {
+      cancelRequested = true;
+      c.disabled = true;
+      c.textContent = '正在停止…';
+      if (activeController) { try { activeController.abort(); } catch (e) {} }
+    });
+  }
+
+  function updateProgress(done, total, name) {
+    const bar = document.getElementById('batchProgressBar');
+    const txt = document.getElementById('batchProgressText');
+    const sub = document.getElementById('batchLoadingFile');
+    if (bar) bar.style.width = (total ? (done / total * 100).toFixed(1) : '0') + '%';
+    if (txt) txt.textContent = '已完成 ' + done + ' / ' + total;
+    if (sub && name) sub.textContent = '正在分析：' + name + '（每张完成后立即写入台账）';
+  }
+
+  function removeStaged(count) {
+    const done = staged.slice(0, count);
+    done.forEach(it => { try { URL.revokeObjectURL(it.url); } catch (e) {} });
+    staged = staged.slice(count);
+    renderStage();
   }
 
   form.addEventListener('submit', async e => {
@@ -608,32 +640,72 @@
     if (!staged.length) { toast('请先选择图片或 ZIP 压缩包', 'bad'); return; }
     if (!batchSelect.value) { toast('请先选择到货批次', 'bad'); return; }
     const n = staged.length;
+    const queue = staged.map(it => ({ file: it.file, name: it.name }));
+    const fallbackBatch = (batchSelect.options[batchSelect.selectedIndex] || {}).text || '';
+    const fallbackParts = fallbackBatch.split(' · ');
+    let batchMeta = { code: fallbackParts[0] || '当前批次', supplier: fallbackParts[1] || '' };
     busy = true;
+    cancelRequested = false;
     renderStage();
     renderLoading(n);
-    const fd = new FormData();
-    fd.append('batch_id', batchSelect.value);
-    staged.forEach(it => fd.append('images', it.file, it.name));
-    try {
-      const res = await fetch('/api/batch_predict', { method: 'POST', body: fd });
-      let data = null;
-      try { data = await res.json(); } catch (err) {}
-      if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('检测失败（' + res.status + '）'));
-      if (n === 1 && data.results.length === 1 && data.results[0].ok) {
-        const only = data.results[0];
-        only.batch = data.batch;
-        renderSingle(only);
-      } else {
-        renderBatch(data);
+    const results = [];
+    for (let i = 0; i < n; i++) {
+      if (cancelRequested) break;
+      updateProgress(i, n, shortName(queue[i].name));
+      const fd = new FormData();
+      fd.append('batch_id', batchSelect.value);
+      fd.append('image', queue[i].file, queue[i].name);
+      activeController = ('AbortController' in window) ? new AbortController() : null;
+      try {
+        const res = await fetch('/api/predict', {
+          method: 'POST', body: fd,
+          signal: activeController ? activeController.signal : undefined
+        });
+        let data = null;
+        try { data = await res.json(); } catch (err) {}
+        if (!res.ok || !data || !data.ok) {
+          results.push({ ok: false, name: queue[i].name, index: i, error: (data && data.error) || ('检测失败（' + res.status + '）') });
+        } else {
+          if (data.batch && data.batch.code) batchMeta = data.batch;
+          results.push(Object.assign({}, data, { ok: true, name: queue[i].name, index: i }));
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          results.push({ ok: false, name: queue[i].name, index: i, error: '已取消' });
+          break;
+        }
+        results.push({ ok: false, name: queue[i].name, index: i, error: (err && err.message) || '网络错误' });
       }
-      toast('检测完成：' + data.summary.ok + ' 张已写入台账', 'ok');
-      clearStaged();
+      activeController = null;
+    }
+    activeController = null;
+    const okItems = results.filter(r => r.ok);
+    const summary = {
+      total: results.length,
+      ok: okItems.length,
+      pass: okItems.filter(r => r.status === '合格').length,
+      fail: okItems.filter(r => r.status === '不合格').length,
+      pending: okItems.filter(r => r.status === '待复核').length
+    };
+    try {
+      if (n === 1 && results.length === 1 && results[0].ok) {
+        renderSingle(results[0]);
+      } else if (results.length) {
+        renderBatch({ batch: batchMeta, summary: summary, results: results });
+      } else {
+        resultBox.hidden = true;
+        emptyBox.hidden = false;
+      }
+      if (okItems.length) toast('检测完成：' + okItems.length + ' 张已写入台账', 'ok');
+      else if (results.length) toast('没有图片检测成功：' + (results[0].error || '请重试'), 'bad');
+      if (cancelRequested) toast('已取消剩余 ' + (n - results.length) + ' 张，已完成 ' + okItems.length + ' 张', 'ok');
+      if (cancelRequested && results.length < n) removeStaged(results.length); else clearStaged();
       const rb = document.getElementById('bresDetail') || resultBox.querySelector('.res4');
-      if (rb && rb.scrollIntoView) rb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (rb && rb.scrollIntoView && results.length) rb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } catch (err) {
       resultBox.hidden = true;
       emptyBox.hidden = false;
-      toast('检测失败：' + err.message, 'bad');
+      toast('结果渲染失败：' + err.message, 'bad');
     } finally {
       busy = false;
       renderStage();

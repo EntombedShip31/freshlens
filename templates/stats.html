@@ -43,6 +43,8 @@
 </div>
 {% endblock %}
 
+{% block vendor_scripts %}<script src="{{ url_for('static', filename='echarts.min.js', v=asset_v) }}"></script>{% endblock %}
+
 {% block scripts %}
 <script>
 const CHARTS = ['c1', 'c2', 'c3', 'c4'];

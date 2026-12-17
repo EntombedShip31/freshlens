@@ -23,6 +23,9 @@ instance/*.db-journal
 # ResNet18 对比实验中途 OOM 中断，检查点 42.7MB，不入库；用 experiments/run_resnet18.cmd 复现
 runs/resnet18-cmp/
 
+# 运行日志（logs/app.log 轮转文件）
+logs/
+
 # ---------- 环境与密钥 ----------
 .env
 .kaggle/

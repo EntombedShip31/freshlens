@@ -34,6 +34,7 @@
       </ol>
       <div class="auth-note error" id="authNotice" role="alert"{% if not error %} hidden{% endif %}>{{ error or '' }}</div>
       <form method="post" class="auth-form" id="registerForm" novalidate>
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <input type="hidden" name="next" value="{{ next_url or '' }}">
         <input type="hidden" name="code" id="code" value="{{ code or '' }}">
         <div class="v3-field auth-field">
@@ -120,5 +121,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='auth.js') }}"></script>
+<script src="{{ url_for('static', filename='auth.js', v=asset_v) }}"></script>
 {% endblock %}

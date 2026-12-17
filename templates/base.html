@@ -13,9 +13,31 @@
   <title>{% block title %}食安慧眼{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
   <meta name="theme-color" content="#0B7A43">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='20261217') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='v4.css', v='20261217') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='lab.css', v='20261217') }}">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <script>
+    /* 给同源 fetch 请求自动附带 CSRF 令牌（表单走隐藏域 _csrf） */
+    (function () {
+      var meta = document.querySelector('meta[name="csrf-token"]');
+      var token = meta ? meta.content : '';
+      var nativeFetch = window.fetch ? window.fetch.bind(window) : null;
+      if (!nativeFetch || !token) return;
+      window.fetch = function (input, init) {
+        init = init || {};
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        var sameOrigin = !/^https?:\/\//i.test(url) || url.indexOf(location.origin) === 0;
+        if (sameOrigin) {
+          var headers = new Headers(init.headers || (input && input.headers) || undefined);
+          if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', token);
+          init.headers = headers;
+        }
+        return nativeFetch(input, init);
+      };
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=asset_v) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='v4.css', v=asset_v) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='lab.css', v=asset_v) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='fix.css', v=asset_v) }}">
 </head>
 <body>
 <i class="v4-progress" id="v4Progress" aria-hidden="true"></i>
@@ -41,6 +63,7 @@
       <button class="v3-pill-btn" data-export="{{ url_for('records_csv') }}" type="button">导出</button>
       {% if not public_mode %}
       <form method="post" action="{{ url_for('logout') }}" style="margin:0">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <button class="v3-link-btn" type="submit">退出</button>
       </form>
       {% endif %}
@@ -75,6 +98,7 @@
     </div>
     <div class="foot-col">
       <h4>数据</h4>
+      <a href="{{ url_for('batches_page') }}">到货批次</a>
       <a href="{{ url_for('records_page') }}">检测台账</a>
       <a href="{{ url_for('stats_page') }}">质量看板</a>
       <a href="{{ url_for('model_page') }}">模型说明</a>
@@ -104,7 +128,7 @@
   </div>
 </footer>
 
-<div class="v3-mask" id="exportMask" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+<div class="v3-mask" id="exportMask" role="dialog" aria-modal="true" aria-labelledby="exportTitle" aria-hidden="true">
   <div class="v3-dlg">
     <h3 id="exportTitle">导出检测台账</h3>
     <p>将把当前全部检测记录导出为 CSV 文件，可通过 Excel 打开。是否继续？</p>
@@ -117,7 +141,7 @@
 
 <div class="sh-toast" id="shToast" role="status" aria-live="polite"></div>
 
-<script src="{{ url_for('static', filename='echarts.min.js') }}"></script>
+{% block vendor_scripts %}{% endblock %}
 <script>
 (function () {
   // 深浅色
@@ -139,17 +163,28 @@
     paint();
   }
 
-  // 导出确认
+  // 导出确认（打开时记住焦点、设焦点在弹窗内、Esc 关闭后把焦点还回去）
   var mask = document.getElementById('exportMask');
   var okBtn = document.getElementById('exportOk');
   var cancelBtn = document.getElementById('exportCancel');
   var exportUrl = "{{ url_for('records_csv') }}";
-  function closeDlg() { if (mask) mask.classList.remove('on'); }
+  var lastFocus = null;
+  function closeDlg() {
+    if (!mask || !mask.classList.contains('on')) return;
+    mask.classList.remove('on');
+    mask.setAttribute('aria-hidden', 'true');
+    if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
+  }
   document.querySelectorAll('[data-export]').forEach(function (t) {
     t.addEventListener('click', function (e) {
       e.preventDefault();
       exportUrl = t.dataset.export || exportUrl;
-      if (mask) mask.classList.add('on');
+      lastFocus = document.activeElement;
+      if (mask) {
+        mask.classList.add('on');
+        mask.setAttribute('aria-hidden', 'false');
+        if (okBtn) okBtn.focus();
+      }
     });
   });
   if (cancelBtn) cancelBtn.addEventListener('click', closeDlg);
@@ -158,7 +193,19 @@
     closeDlg();
     window.location.href = exportUrl;
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDlg(); });
+  document.addEventListener('keydown', function (e) {
+    if (!mask || !mask.classList.contains('on')) return;
+    if (e.key === 'Escape') { closeDlg(); return; }
+    if (e.key === 'Tab') {
+      var focusable = [cancelBtn, okBtn].filter(function (el) { return el && !el.disabled; });
+      if (!focusable.length) return;
+      var idx = focusable.indexOf(document.activeElement);
+      e.preventDefault();
+      var next = e.shiftKey ? focusable[(idx - 1 + focusable.length) % focusable.length]
+                            : focusable[(idx + 1) % focusable.length];
+      next.focus();
+    }
+  });
 
   // 滚动显现
   var items = document.querySelectorAll('[data-reveal]');
@@ -275,7 +322,7 @@
   };
 })();
 </script>
-<script src="{{ url_for('static', filename='v4.js', v='20261217') }}"></script>
+<script src="{{ url_for('static', filename='v4.js', v=asset_v) }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

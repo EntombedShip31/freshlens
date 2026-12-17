@@ -106,7 +106,7 @@ window.GAL_ITEMS = [
 {% endfor %}
 ];
 </script>
-<script src="{{ url_for('static', filename='detect.js') }}"></script>
+<script src="{{ url_for('static', filename='detect.js', v=asset_v) }}"></script>
 <script>
 (function () {
   const wall = document.getElementById('galWall');

@@ -11,8 +11,10 @@ from __future__ import annotations
 import base64
 import csv
 import hashlib
+import hmac
 import io
 import json
+import logging
 import os
 import random
 import re
@@ -22,11 +24,13 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
-from flask import (Flask, abort, flash, jsonify, redirect, render_template,
+from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
                    request, send_file, session, url_for)
 from flask_sqlalchemy import SQLAlchemy
 import numpy as np
@@ -39,9 +43,16 @@ UPLOAD_DIR = BASE / "uploads"
 CAM_DIR = UPLOAD_DIR / "cam"
 ATLAS_BANK = BASE / "models" / "atlas_bank.npz"
 GALLERY_DIR = BASE / "static" / "gallery"
+LOG_DIR = BASE / "logs"
 UPLOAD_DIR.mkdir(exist_ok=True)
 CAM_DIR.mkdir(exist_ok=True)
 (BASE / "instance").mkdir(exist_ok=True)
+LOG_DIR.mkdir(exist_ok=True)
+
+# 上传图片的硬上限：超过 4000 万像素直接拒绝，挡住解压炸弹 / 超大图耗尽内存
+MAX_IMAGE_PIXELS = int(os.environ.get("SHIAN_MAX_IMAGE_PIXELS", str(40_000_000)))
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
 
 CONF_THRESHOLD = float(os.environ.get("CONF_THRESHOLD", 0.6))
 
@@ -54,9 +65,9 @@ BATCH_CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$")
 
 # 公网演示模式：免登录，所有人以「访客」身份留痕（SHIAN_PUBLIC=1）
 PUBLIC_MODE = os.environ.get("SHIAN_PUBLIC") == "1"
-# 演示账号：只有一个固定账号，密码可用 SHIAN_ADMIN_PASSWORD 覆盖
+# 演示账号：只有一个固定账号，密码用 SHIAN_ADMIN_PASSWORD 配置
 ADMIN_USER = "admin"
-ADMIN_PASSWORD = os.environ.get("SHIAN_ADMIN_PASSWORD", "123456")
+ADMIN_PASSWORD = os.environ.get("SHIAN_ADMIN_PASSWORD", "").strip()
 # 统一认证：注册 / 登录直接调用回问主站（therecall.xyz）的账号接口
 RECALL_AUTH_BASE = os.environ.get("RECALL_AUTH_BASE", "https://therecall.xyz").rstrip("/")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -81,7 +92,25 @@ _CODE_SEND_IP_TIMES: dict[str, list[float]] = {}
 _CAPTCHA_MASK_CACHE: Image.Image | None = None
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "shian-dev-secret")
+# 生产兜底：不写死公开的默认密钥。未配置 SECRET_KEY 时每个进程随机生成一把，
+# 避免攻击者用默认值伪造会话（代价是重启后需要重新登录）。
+_raw_secret = os.environ.get("SECRET_KEY", "").strip()
+if _raw_secret and _raw_secret != "shian-dev-secret":
+    app.config["SECRET_KEY"] = _raw_secret
+else:
+    app.config["SECRET_KEY"] = secrets.token_hex(32)
+    print("[安全] 未设置 SECRET_KEY，已生成本次进程专用的随机密钥；"
+          "生产环境请设置固定的 SECRET_KEY，否则重启后会话失效。")
+
+if not ADMIN_PASSWORD:
+    if PUBLIC_MODE or os.environ.get("SHIAN_STRICT") == "1":
+        # 公网演示模式下免登录即可使用，不再保留所有人都知道的 123456 管理员口令
+        ADMIN_PASSWORD = secrets.token_urlsafe(12)
+        print(f"[安全] 未设置 SHIAN_ADMIN_PASSWORD，已生成本次启动的随机管理员口令：{ADMIN_PASSWORD}")
+    else:
+        ADMIN_PASSWORD = "123456"
+        print("[安全] 正在使用本地演示口令 123456；上线前请设置 SHIAN_ADMIN_PASSWORD。")
+
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
     "DATABASE_URL", f"sqlite:///{(BASE / 'instance' / 'shian.db').as_posix()}"
 )
@@ -92,6 +121,33 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE") == "1"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
+# 静态资源带 ?v=<文件修改时间> 指纹，可放心长缓存；HTML 仍按请求实时渲染
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = timedelta(days=7)
+
+# 运行日志：控制台 + 文件轮转（logs/app.log），排障与演示答辩都能查
+_log_fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%d %H:%M:%S")
+_file_handler = RotatingFileHandler(LOG_DIR / "app.log", maxBytes=2 * 1024 * 1024,
+                                    backupCount=3, encoding="utf-8")
+_file_handler.setFormatter(_log_fmt)
+_file_handler.setLevel(logging.INFO)
+if not any(isinstance(h, RotatingFileHandler) for h in app.logger.handlers):
+    app.logger.addHandler(_file_handler)
+app.logger.setLevel(logging.INFO)
+
+# 推理并发与限流：线上单进程多线程，多个重请求同时进模型会把 CPU 打满
+INFER_CONCURRENCY = max(1, int(os.environ.get("SHIAN_INFER_CONCURRENCY", "2")))
+_INFER_SEMAPHORE = threading.BoundedSemaphore(INFER_CONCURRENCY)
+INFER_RATE_LIMIT = int(os.environ.get("SHIAN_INFER_RATE_PER_MIN", "30"))
+INFER_RATE_WINDOW = 60
+_INFER_RATE_LOCK = threading.Lock()
+_INFER_RATE_TIMES: dict[str, list[float]] = {}
+
+# 静态资源指纹：文件改动后 URL 自动变化，浏览器可放心长缓存
+_ASSET_NAMES = ("style.css", "v4.css", "lab.css", "fix.css", "v4.js", "detect.js",
+                "auth.js", "lab.js", "echarts.min.js")
+ASSET_VERSION = str(max(
+    [int((BASE / "static" / n).stat().st_mtime) for n in _ASSET_NAMES if (BASE / "static" / n).exists()] or [0]
+))
 
 db = SQLAlchemy(app)
 
@@ -171,6 +227,117 @@ elif _ck and os.environ.get("SHIAN_NO_MODEL") != "1":
 
 
 # ---------------------------------------------------------------- 通用工具
+CSRF_COOKIE_NAME = "shian_csrf"
+
+
+def _csrf_token() -> str:
+    """每个会话一枚随机 CSRF 令牌，表单隐藏域与 fetch 请求头共用。"""
+    tok = session.get("_csrf")
+    if not tok:
+        tok = secrets.token_urlsafe(32)
+        session["_csrf"] = tok
+    return tok
+
+
+def _csrf_fail():
+    msg = "请求校验失败（CSRF 令牌缺失或过期），请刷新页面后重试。"
+    if request.path.startswith("/api/") or request.is_json:
+        return jsonify({"ok": False, "error": msg}), 403
+    return render_template("error.html", code=403, title="请求校验失败",
+                           message=msg), 403
+
+
+@app.before_request
+def csrf_protect():
+    g._t0 = time.perf_counter()
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        expected = session.get("_csrf")
+        sent = request.headers.get("X-CSRF-Token") or request.form.get("_csrf") or ""
+        if (not expected or not sent or len(sent) != len(expected)
+                or not hmac.compare_digest(expected, sent)):
+            return _csrf_fail()
+
+
+@app.after_request
+def security_headers(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    t0 = getattr(g, "_t0", None)
+    if t0 is not None and (request.method != "GET" or request.path.startswith("/api/")):
+        cost_ms = (time.perf_counter() - t0) * 1000
+        app.logger.info("%s %s -> %s (%.0f ms) ip=%s user=%s",
+                        request.method, request.path, resp.status_code, cost_ms,
+                        _client_ip(), session.get("username", "-"))
+    return resp
+
+
+def _infer_rate_key() -> str:
+    uid = session.get("uid")
+    if uid and uid > 0:
+        return f"u:{uid}"
+    return f"ip:{_client_ip()}"
+
+
+def _infer_guard(cost: int = 1):
+    """推理接口滑动窗口限流；被拦截时返回 429 响应，放行返回 None。"""
+    if INFER_RATE_LIMIT <= 0:
+        return None
+    now = time.time()
+    key = _infer_rate_key()
+    with _INFER_RATE_LOCK:
+        if len(_INFER_RATE_TIMES) > 5000:
+            _INFER_RATE_TIMES.clear()
+        times = [t for t in _INFER_RATE_TIMES.get(key, []) if now - t < INFER_RATE_WINDOW]
+        if len(times) + cost > INFER_RATE_LIMIT:
+            wait = int(INFER_RATE_WINDOW - (now - times[0])) + 1 if times else INFER_RATE_WINDOW
+            resp = jsonify({"ok": False, "error": f"操作太频繁，请 {max(1, wait)} 秒后再试"})
+            resp.status_code = 429
+            resp.headers["Retry-After"] = str(max(1, wait))
+            return resp
+        _INFER_RATE_TIMES[key] = times + [now] * cost
+    return None
+
+
+@contextmanager
+def _infer_slot():
+    """限制同一时刻进入模型的推理数量；排队超时抛 TimeoutError。"""
+    if not _INFER_SEMAPHORE.acquire(timeout=90):
+        raise TimeoutError("推理排队超时")
+    try:
+        yield
+    finally:
+        _INFER_SEMAPHORE.release()
+
+
+def _load_upload_stream(stream):
+    """校验上传图片：格式白名单（JPEG/PNG/WebP）+ 像素上限，解码失败抛 ValueError。"""
+    try:
+        img = Image.open(stream)
+        fmt = (img.format or "").upper()
+        if fmt not in ALLOWED_IMAGE_FORMATS:
+            raise ValueError("仅支持 JPG、PNG、WebP 格式的图片")
+        w, h = img.size
+        if w <= 0 or h <= 0 or w * h > MAX_IMAGE_PIXELS:
+            raise ValueError(f"图片分辨率过高（上限 {MAX_IMAGE_PIXELS // 1_000_000} 百万像素）")
+        img.load()
+        if img.mode not in ("RGB", "L"):
+            img = img.convert("RGB")
+        return img
+    except ValueError:
+        raise
+    except Image.DecompressionBombError:
+        raise ValueError("图片分辨率过高，已拒绝处理")
+    except Exception:
+        raise ValueError("无法解析图片：文件损坏或不是常见图片格式")
+
+
+@app.context_processor
+def inject_mode():
+    return {"public_mode": PUBLIC_MODE, "asset_v": ASSET_VERSION,
+            "csrf_token": _csrf_token}
+
+
 def login_required(fn):
     from functools import wraps
 
@@ -225,6 +392,18 @@ def filter_records(q):
     return q
 
 
+# 看板统计缓存：4 条 GROUP BY 查询结果缓存 30 秒，有新写入/复核时立即清空
+STATS_CACHE_TTL = int(os.environ.get("SHIAN_STATS_CACHE_TTL", "30"))
+_STATS_CACHE: dict = {"ts": 0.0, "data": None}
+_STATS_LOCK = threading.Lock()
+
+
+def _invalidate_stats_cache() -> None:
+    with _STATS_LOCK:
+        _STATS_CACHE["ts"] = 0.0
+        _STATS_CACHE["data"] = None
+
+
 _GALLERY_CACHE: list[dict] | None = None
 
 
@@ -253,8 +432,22 @@ def gallery_items() -> list[dict]:
 
 
 # ---------------------------------------------------------------- 页面
-def _recall_auth(path: str, payload: dict, timeout: float = 15.0) -> tuple[int, dict]:
-    """调用回问主站 /api/v1/auth/* 账号接口；网络异常返回 status=0。"""
+_RECALL_TIMEOUT = float(os.environ.get("RECALL_AUTH_TIMEOUT", "4.0"))
+_RECALL_DOWN_UNTIL = 0.0
+_RECALL_LOCK = threading.Lock()
+
+
+def _recall_auth(path: str, payload: dict, timeout: float | None = None) -> tuple[int, dict]:
+    """调用回问主站 /api/v1/auth/* 账号接口；网络异常返回 status=0。
+
+    主站不可达时做 20 秒的短路熔断，避免登录页每个请求都白等一次超时。
+    """
+    global _RECALL_DOWN_UNTIL
+    timeout = _RECALL_TIMEOUT if timeout is None else timeout
+    now = time.time()
+    with _RECALL_LOCK:
+        if now < _RECALL_DOWN_UNTIL:
+            return 0, {"detail": "主站认证服务暂时连不上，请稍后再试。"}
     url = f"{RECALL_AUTH_BASE}/api/v1{path}"
     req = urllib.request.Request(
         url, data=json.dumps(payload).encode("utf-8"), method="POST",
@@ -265,6 +458,8 @@ def _recall_auth(path: str, payload: dict, timeout: float = 15.0) -> tuple[int, 
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", "replace")
             body = json.loads(raw) if raw else {}
+            with _RECALL_LOCK:
+                _RECALL_DOWN_UNTIL = 0.0
             return resp.status, body if isinstance(body, dict) else {}
     except urllib.error.HTTPError as e:
         raw = e.read().decode("utf-8", "replace")
@@ -272,8 +467,13 @@ def _recall_auth(path: str, payload: dict, timeout: float = 15.0) -> tuple[int, 
             body = json.loads(raw) if raw else {}
         except ValueError:
             body = {}
+        with _RECALL_LOCK:
+            _RECALL_DOWN_UNTIL = 0.0
         return e.code, body if isinstance(body, dict) else {}
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        app.logger.warning("主站认证接口不可达：%s %s（%s）", path, type(exc).__name__, exc)
+        with _RECALL_LOCK:
+            _RECALL_DOWN_UNTIL = time.time() + 20
         return 0, {"detail": "主站认证服务暂时连不上，请稍后再试。"}
 
 
@@ -671,6 +871,27 @@ def gallery_page():
     )
 
 
+@app.route("/batches")
+@login_required
+def batches_page():
+    """到货批次列表：查看每个批次的检测量、合格情况与创建入口。"""
+    rows = (
+        db.session.query(
+            Batch,
+            func.count(Record.id),
+            func.sum(case((Record.status == "合格", 1), else_=0)),
+            func.sum(case((Record.status == "不合格", 1), else_=0)),
+            func.sum(case((Record.status == "待复核", 1), else_=0)),
+        )
+        .outerjoin(Record, Record.batch_id == Batch.id)
+        .group_by(Batch.id)
+        .order_by(Batch.arrival_date.desc(), Batch.id.desc())
+        .all()
+    )
+    return render_template("batches.html", rows=rows, today=date.today().isoformat(),
+                           food_map=FOOD_CN, total=len(rows))
+
+
 @app.route("/batch/new", methods=["POST"])
 @login_required
 def new_batch():
@@ -680,25 +901,27 @@ def new_batch():
     arrival = (request.form.get("arrival_date") or "").strip()
     if not code or not supplier or food not in FOOD_CN or not arrival:
         flash("批次创建失败：编码、供应商、品类、到货日期都要填。", "err")
-        return redirect(url_for("upload_page"))
+        return redirect(url_for("batches_page") if request.form.get("back") == "batches" else url_for("upload_page"))
     if not BATCH_CODE_RE.match(code):
         flash("批次编码只能由字母、数字、点、横线、下划线组成，2～32 位，例如 BT20261204-01。", "err")
-        return redirect(url_for("upload_page"))
+        return redirect(url_for("batches_page") if request.form.get("back") == "batches" else url_for("upload_page"))
     if len(supplier) > 64:
         flash("供应商名称最多 64 个字。", "err")
-        return redirect(url_for("upload_page"))
+        return redirect(url_for("batches_page") if request.form.get("back") == "batches" else url_for("upload_page"))
     if Batch.query.filter_by(code=code).first():
         flash(f"批次编码 {code} 已存在，换一个。", "err")
-        return redirect(url_for("upload_page"))
+        return redirect(url_for("batches_page") if request.form.get("back") == "batches" else url_for("upload_page"))
     try:
         batch = Batch(code=code, supplier=supplier, food=food,
                       arrival_date=date.fromisoformat(arrival), quantity=0, note="")
     except ValueError:
         flash("到货日期格式不对。", "err")
-        return redirect(url_for("upload_page"))
+        return redirect(url_for("batches_page") if request.form.get("back") == "batches" else url_for("upload_page"))
     db.session.add(batch)
     db.session.commit()
     flash(f"已创建批次 {code} · {supplier} · {FOOD_CN[food]}", "ok")
+    if request.form.get("back") == "batches":
+        return redirect(url_for("batches_page"))
     return redirect(url_for("upload_page", batch=batch.id))
 
 
@@ -772,12 +995,23 @@ def stats_page():
 @login_required
 def review(rid: int):
     r = db.get_or_404(Record, rid)
+    if request.form.get("action") == "undo":
+        # 撤销人工复核：恢复模型原始判定（低置信度仍回到待复核）
+        if r.reviewed_label:
+            r.reviewed_label = None
+            r.reviewer = None
+            r.status = decide_status(r.label, r.confidence)
+            db.session.commit()
+            _invalidate_stats_cache()
+        return redirect(request.referrer or url_for("records_page"))
     label = request.form.get("reviewed_label", "").strip()
-    if label:
+    # 只接受该食材对应的两类标签，挡住任意字符串写入
+    if label in (f"{r.food}_fresh", f"{r.food}_rotten"):
         r.reviewed_label = label
         r.reviewer = current_operator()
         r.status = "不合格" if label.endswith("rotten") else "合格"
         db.session.commit()
+        _invalidate_stats_cache()
     return redirect(request.referrer or url_for("records_page"))
 
 
@@ -870,7 +1104,7 @@ def _load_uploaded_image(image_url: str) -> Image.Image | None:
     try:
         img = Image.open(p)
         img.load()
-        return img
+        return img.convert("RGB") if img.mode not in ("RGB", "L") else img
     except Exception:
         return None
 
@@ -878,19 +1112,21 @@ def _load_uploaded_image(image_url: str) -> Image.Image | None:
 # ---------------------------------------------------------------- 接口
 def _store_and_predict(batch: Batch, img: Image.Image) -> dict:
     """保存原图、推理、生成 Grad-CAM，并写入一条检测记录。"""
+    img = img.convert("RGB")
     day = datetime.now().strftime("%Y%m%d")
     (UPLOAD_DIR / day).mkdir(exist_ok=True)
     name = uuid.uuid4().hex[:12]
     rel = f"uploads/{day}/{name}.jpg"
-    img.convert("RGB").save(BASE / rel, quality=92)
+    img.save(BASE / rel, "JPEG", quality=92)
 
-    result = ENGINE.predict(img)
-    cam_rel = None
-    try:
-        cam_abs = ENGINE.cam_overlay(img, CAM_DIR / f"{name}.png", result.get("index"))
-        cam_rel = f"uploads/cam/{cam_abs.name}"
-    except Exception:
-        pass
+    with _infer_slot():
+        result = ENGINE.predict(img)
+        cam_rel = None
+        try:
+            cam_abs = ENGINE.cam_overlay(img, CAM_DIR / f"{name}.png", result.get("index"))
+            cam_rel = f"uploads/cam/{cam_abs.name}"
+        except Exception:
+            app.logger.exception("Grad-CAM 生成失败")
 
     rec = Record(
         batch_id=batch.id, food=batch.food, label=result["label"],
@@ -899,8 +1135,10 @@ def _store_and_predict(batch: Batch, img: Image.Image) -> dict:
     )
     db.session.add(rec)
     db.session.commit()
+    _invalidate_stats_cache()
 
-    extras = _visual_extras(img, result, name)
+    with _infer_slot():
+        extras = _visual_extras(img, result, name)
 
     return {
         "record_id": rec.id,
@@ -917,18 +1155,53 @@ def _store_and_predict(batch: Batch, img: Image.Image) -> dict:
     }
 
 
+def _payload_too_large_response():
+    msg = f"上传内容过大：一次最多 {MAX_BATCH_FILES} 张图片，总大小不超过 64 MB"
+    if request.path.startswith("/api/"):
+        return jsonify({"ok": False, "error": msg}), 413
+    return render_template("error.html", code=413, title="上传内容过大", message=msg), 413
+
+
 @app.errorhandler(413)
 def payload_too_large(e):
-    if request.path.startswith("/api/"):
-        return jsonify({"ok": False, "error": "上传内容过大：一次最多 20 张图片，总大小不超过 64 MB"}), 413
-    return "上传内容过大", 413
+    return _payload_too_large_response()
+
+
+@app.errorhandler(403)
+def forbidden(e):
+    msg = "没有权限访问该资源。"
+    if request.path.startswith("/api/") or request.is_json:
+        return jsonify({"ok": False, "error": msg}), 403
+    return render_template("error.html", code=403, title="禁止访问", message=msg), 403
+
+
+@app.errorhandler(404)
+def not_found(e):
+    msg = "页面或资源不存在，可能已被移除。"
+    if request.path.startswith("/api/") or request.is_json:
+        return jsonify({"ok": False, "error": msg}), 404
+    return render_template("error.html", code=404, title="页面不存在", message=msg), 404
+
+
+@app.errorhandler(500)
+def server_error(e):
+    try:
+        db.session.rollback()
+    except Exception:
+        pass
+    app.logger.exception("服务器内部错误：%s %s", request.method, request.path)
+    msg = "服务器开小差了，请稍后再试。"
+    if request.path.startswith("/api/") or request.is_json:
+        return jsonify({"ok": False, "error": msg}), 500
+    return render_template("error.html", code=500, title="服务器内部错误", message=msg), 500
 
 
 @app.route("/api/predict", methods=["POST"])
 @login_required
 def api_predict():
-    if ENGINE is None:
-        return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
+    limited = _infer_guard()
+    if limited:
+        return limited
     file = request.files.get("image")
     batch_id = request.form.get("batch_id", type=int)
     if not file or not batch_id:
@@ -936,17 +1209,21 @@ def api_predict():
     batch = db.get_or_404(Batch, batch_id)
 
     try:
-        img = Image.open(file.stream)
-        img.load()
-    except Exception:
-        return jsonify({"ok": False, "error": "无法解析图片"}), 400
+        img = _load_upload_stream(file.stream)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+    if ENGINE is None:
+        return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
 
     try:
         data = _store_and_predict(batch, img)
+    except TimeoutError:
+        return jsonify({"ok": False, "error": "当前排队推理较多，请稍后再试"}), 503
     except Exception as exc:
         db.session.rollback()
         app.logger.exception("推理失败")
-        return jsonify({"ok": False, "error": f"推理失败：{exc}"}), 500
+        return jsonify({"ok": False, "error": "推理失败，请稍后重试"}), 500
 
     return jsonify({"ok": True, **data, "batch": {"code": batch.code, "supplier": batch.supplier}})
 
@@ -954,25 +1231,31 @@ def api_predict():
 @app.route("/api/batch_predict", methods=["POST"])
 @login_required
 def api_batch_predict():
-    """批量检测：一次最多 20 张，逐张推理并写入同一个到货批次。"""
-    if ENGINE is None:
-        return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
+    """批量检测：一次最多 20 张，逐张推理并写入同一个到货批次（兼容接口；前端已改逐张进度）。"""
     batch_id = request.form.get("batch_id", type=int)
     files = [f for f in request.files.getlist("images") if f and f.filename]
     if not batch_id or not files:
         return jsonify({"ok": False, "error": "缺少图片或批次"}), 400
     if len(files) > MAX_BATCH_FILES:
         return jsonify({"ok": False, "error": f"一次最多检测 {MAX_BATCH_FILES} 张图片，请分批提交"}), 400
+    limited = _infer_guard(len(files))
+    if limited:
+        return limited
     batch = db.get_or_404(Batch, batch_id)
+    if ENGINE is None:
+        return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
 
     results = []
     for idx, file in enumerate(files):
         item: dict = {"ok": False, "name": file.filename, "index": idx}
         try:
-            img = Image.open(file.stream)
-            img.load()
+            img = _load_upload_stream(file.stream)
             item.update(_store_and_predict(batch, img))
             item["ok"] = True
+        except ValueError as exc:
+            item["error"] = str(exc)
+        except TimeoutError:
+            item["error"] = "排队超时，请稍后重试"
         except Exception as exc:
             db.session.rollback()
             app.logger.warning("批量检测第 %d 张失败：%s", idx + 1, exc)
@@ -999,39 +1282,43 @@ def api_batch_predict():
 @login_required
 def api_try():
     """快速试算：只要一张图，不写台账、不关联批次。"""
-    if ENGINE is None:
-        return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
+    limited = _infer_guard()
+    if limited:
+        return limited
     file = request.files.get("image")
     if not file or not file.filename:
         return jsonify({"ok": False, "error": "没有收到图片"}), 400
 
     try:
-        img = Image.open(file.stream)
-        img.load()
-    except Exception:
-        return jsonify({"ok": False, "error": "无法解析图片"}), 400
+        img = _load_upload_stream(file.stream)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+    if ENGINE is None:
+        return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
 
     day = datetime.now().strftime("%Y%m%d")
     out_dir = UPLOAD_DIR / "try" / day
     out_dir.mkdir(parents=True, exist_ok=True)
     name = uuid.uuid4().hex[:12]
     rel = f"uploads/try/{day}/{name}.jpg"
-    img.convert("RGB").save(BASE / rel, quality=92)
+    img.save(BASE / rel, "JPEG", quality=92)
 
     try:
-        result = ENGINE.predict(img)
+        with _infer_slot():
+            result = ENGINE.predict(img)
+            cam_rel = None
+            try:
+                cam_abs = ENGINE.cam_overlay(img, CAM_DIR / f"{name}.png", result.get("index"))
+                cam_rel = f"uploads/cam/{cam_abs.name}"
+            except Exception:
+                app.logger.exception("试算热力图生成失败")
+            extras = _visual_extras(img, result, name)
+    except TimeoutError:
+        return jsonify({"ok": False, "error": "当前排队推理较多，请稍后再试"}), 503
     except Exception as exc:
         app.logger.exception("试算推理失败")
-        return jsonify({"ok": False, "error": f"推理失败：{exc}"}), 500
-
-    cam_rel = None
-    try:
-        cam_abs = ENGINE.cam_overlay(img, CAM_DIR / f"{name}.png", result.get("index"))
-        cam_rel = f"uploads/cam/{cam_abs.name}"
-    except Exception:
-        pass
-
-    extras = _visual_extras(img, result, name)
+        return jsonify({"ok": False, "error": "推理失败，请稍后重试"}), 500
 
     return jsonify({
         "ok": True,
@@ -1054,6 +1341,9 @@ def api_cam():
     """按指定类别重算 Grad-CAM：回答「如果按 X 类看，模型在看哪」。"""
     if ENGINE is None:
         return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
+    limited = _infer_guard(2)
+    if limited:
+        return limited
     payload = request.get_json(silent=True) or request.form
     image_url = payload.get("image_url") or ""
     try:
@@ -1068,10 +1358,13 @@ def api_cam():
         return jsonify({"ok": False, "error": "图片不存在或路径不合法"}), 400
     stem = Path(image_url.split("?", 1)[0]).stem
     try:
-        cam_abs = ENGINE.cam_overlay(img, CAM_DIR / f"{stem}_cls{cls_idx}.png", cls_idx)
+        with _infer_slot():
+            cam_abs = ENGINE.cam_overlay(img, CAM_DIR / f"{stem}_cls{cls_idx}.png", cls_idx)
+    except TimeoutError:
+        return jsonify({"ok": False, "error": "当前排队推理较多，请稍后再试"}), 503
     except Exception as exc:
         app.logger.exception("指定类别热力图失败")
-        return jsonify({"ok": False, "error": f"热力图生成失败：{exc}"}), 500
+        return jsonify({"ok": False, "error": "热力图生成失败，请稍后重试"}), 500
     return jsonify({"ok": True, "url": url_for("media", filename=f"uploads/cam/{cam_abs.name}"),
                     "class": classes[cls_idx], "index": cls_idx})
 
@@ -1079,9 +1372,12 @@ def api_cam():
 @app.route("/api/occlusion", methods=["POST"])
 @login_required
 def api_occlusion():
-    """遮挡敏感度：7×7 网格逐块遮灰，看模型对原判定的置信度掉多少。"""
+    """遮挡敏感度：7×7 网格逐块遮灰，看模型对原判定的置信度掉多少（一张图 49 次前向）。"""
     if ENGINE is None:
         return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
+    limited = _infer_guard(5)
+    if limited:
+        return limited
     payload = request.get_json(silent=True) or request.form
     image_url = payload.get("image_url") or ""
     img = _load_uploaded_image(image_url)
@@ -1089,10 +1385,13 @@ def api_occlusion():
         return jsonify({"ok": False, "error": "图片不存在或路径不合法"}), 400
     stem = Path(image_url.split("?", 1)[0]).stem
     try:
-        res = ENGINE.occlusion_map(img, CAM_DIR / f"{stem}_occl.png", grid=7)
+        with _infer_slot():
+            res = ENGINE.occlusion_map(img, CAM_DIR / f"{stem}_occl.png", grid=7)
+    except TimeoutError:
+        return jsonify({"ok": False, "error": "当前排队推理较多，请稍后再试"}), 503
     except Exception as exc:
         app.logger.exception("遮挡敏感度计算失败")
-        return jsonify({"ok": False, "error": f"遮挡敏感度计算失败：{exc}"}), 500
+        return jsonify({"ok": False, "error": "遮挡敏感度计算失败，请稍后重试"}), 500
     return jsonify({
         "ok": True,
         "url": url_for("media", filename=f"uploads/cam/{Path(res['path']).name}"),
@@ -1107,6 +1406,9 @@ def api_cam_compare():
     """归因方法对比：本地 PyTorch 出 4 种，线上 ONNX 轻量模式出 2 种。"""
     if ENGINE is None:
         return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
+    limited = _infer_guard(5)
+    if limited:
+        return limited
     payload = request.get_json(silent=True) or request.form
     image_url = payload.get("image_url") or ""
     img = _load_uploaded_image(image_url)
@@ -1120,10 +1422,13 @@ def api_cam_compare():
     target = cls_idx if 0 <= cls_idx < len(classes) else None
     stem = Path(image_url.split("?", 1)[0]).stem
     try:
-        panels = ENGINE.cam_compare(img, CAM_DIR / f"{stem}_cmp", target_index=target)
+        with _infer_slot():
+            panels = ENGINE.cam_compare(img, CAM_DIR / f"{stem}_cmp", target_index=target)
+    except TimeoutError:
+        return jsonify({"ok": False, "error": "当前排队推理较多，请稍后再试"}), 503
     except Exception as exc:
         app.logger.exception("归因方法对比失败")
-        return jsonify({"ok": False, "error": f"归因对比失败：{exc}"}), 500
+        return jsonify({"ok": False, "error": "归因对比失败，请稍后重试"}), 500
     out = []
     for p in panels:
         item = {"key": p["key"], "name": p["name"]}
@@ -1140,8 +1445,14 @@ def api_cam_compare():
 
 @app.route("/media/<path:filename>")
 def media(filename: str):
+    """只放行 uploads/ 目录下的文件，并校验 resolve 后的真实路径仍在目录内。"""
     p = (BASE / filename).resolve()
-    if not str(p).startswith(str(BASE.resolve())) or not p.exists():
+    uploads = UPLOAD_DIR.resolve()
+    try:
+        p.relative_to(uploads)
+    except ValueError:
+        abort(404)
+    if not p.is_file():
         abort(404)
     return send_file(p)
 
@@ -1149,6 +1460,10 @@ def media(filename: str):
 @app.route("/api/stats")
 @login_required
 def api_stats():
+    now = time.time()
+    with _STATS_LOCK:
+        if _STATS_CACHE["data"] is not None and now - _STATS_CACHE["ts"] < STATS_CACHE_TTL:
+            return jsonify(_STATS_CACHE["data"])
     today = date.today()
     start = today - timedelta(days=13)
 
@@ -1186,13 +1501,17 @@ def api_stats():
 
     by_status = dict(db.session.query(Record.status, func.count(Record.id)).group_by(Record.status).all())
 
-    return jsonify({
+    payload = {
         "trend": trend,
         "food": food_stats,
         "supplier": supplier_stats,
         "status": [{"name": k, "value": int(v)} for k, v in by_status.items()],
         "summary": {"total": sum(by_status.values()), **{k: int(v) for k, v in by_status.items()}},
-    })
+    }
+    with _STATS_LOCK:
+        _STATS_CACHE["ts"] = time.time()
+        _STATS_CACHE["data"] = payload
+    return jsonify(payload)
 
 
 @app.cli.command("init-db")

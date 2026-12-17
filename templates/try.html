@@ -60,7 +60,7 @@
 window.SH_SAMPLES = {{ samples | tojson }};
 window.SH_STATIC = {{ url_for('static', filename='') | tojson }};
 </script>
-<script src="{{ url_for('static', filename='detect.js') }}"></script>
+<script src="{{ url_for('static', filename='detect.js', v=asset_v) }}"></script>
 <script>
 (function () {
   const fileInput = document.getElementById('file');

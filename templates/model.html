@@ -214,8 +214,10 @@
 
 {% endblock %}
 
+{% block vendor_scripts %}<script src="{{ url_for('static', filename='echarts.min.js', v=asset_v) }}"></script>{% endblock %}
+
 {% block scripts %}
-<script src="{{ url_for('static', filename='lab.js') }}"></script>
+<script src="{{ url_for('static', filename='lab.js', v=asset_v) }}"></script>
 <script>
 (function () {
   var fills = document.querySelectorAll('.v3-meter .fill');

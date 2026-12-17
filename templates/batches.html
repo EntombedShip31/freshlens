@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}到货批次 · 食安慧眼{% endblock %}
+{% block body %}
+<div class="app-page batches-page">
+  <header class="page4-head">
+    <div>
+      <h1>到货批次</h1>
+      <p>每个批次对应一次食材到货，检测记录会自动挂到所选批次上，方便按批次追溯。</p>
+    </div>
+  </header>
+
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% if msgs %}{% for cat, m in msgs %}<div class="{{ 'v3-ok' if cat == 'ok' else 'v3-err' }}">{{ m }}</div>{% endfor %}{% endif %}
+  {% endwith %}
+
+  <div class="section-heading batches-heading">
+    <div><h2>全部批次</h2></div>
+    <span class="batches-count">共 {{ total }} 个批次</span>
+  </div>
+
+  <section class="card batches-card">
+    <div class="batches-table-wrap">
+      <table class="table batches-table">
+        <thead>
+          <tr><th>批次编码</th><th>供应商</th><th>品类</th><th>到货日期</th><th>检测记录</th><th>合格 / 不合格 / 待复核</th><th>操作</th></tr>
+        </thead>
+        <tbody>
+          {% for b, n, ok_n, fail_n, pend_n in rows %}
+          <tr>
+            <td data-label="批次编码"><b>{{ b.code }}</b></td>
+            <td data-label="供应商">{{ b.supplier }}</td>
+            <td data-label="品类"><span class="food-pill">{{ b.food | foodcn }}</span></td>
+            <td data-label="到货日期">{{ b.arrival_date }}</td>
+            <td data-label="检测记录">{{ n }} 条</td>
+            <td data-label="状态分布">
+              <span class="badge ok">{{ ok_n or 0 }} 合格</span>
+              <span class="badge bad">{{ fail_n or 0 }} 不合格</span>
+              <span class="badge warn">{{ pend_n or 0 }} 待复核</span>
+            </td>
+            <td data-label="操作"><a class="mini" href="{{ url_for('upload_page', batch=b.id) }}">用此批次检测 →</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="table-empty"><b>还没有到货批次</b><small>在下面创建第一个批次后，就可以上传食材照片了。</small></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card batches-create">
+    <h3>新建到货批次</h3>
+    <form class="batches-form" method="post" action="{{ url_for('new_batch') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="back" value="batches">
+      <div class="v3-field"><label for="bCode">批次编码</label><input id="bCode" type="text" name="code" required maxlength="64" placeholder="BT{{ today | replace('-', '') }}-01"></div>
+      <div class="v3-field"><label for="bSupplier">供应商</label><input id="bSupplier" type="text" name="supplier" required maxlength="64" placeholder="川府菜篮子"></div>
+      <div class="v3-field"><label for="bFood">品类</label><select id="bFood" name="food">{% for k, v in food_map.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      <div class="v3-field"><label for="bDate">到货日期</label><input id="bDate" type="date" name="arrival_date" value="{{ today }}" required></div>
+      <button class="v3-btn sm" type="submit">保存批次</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

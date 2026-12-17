@@ -34,7 +34,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-浏览器打开 <http://127.0.0.1:5000>，测试账号 **admin / 123456**（另有 zhang、li 两个检验员账号）。
+浏览器打开 <http://127.0.0.1:5000>，本地演示账号 **admin / 123456**（未设置 `SHIAN_ADMIN_PASSWORD` 时）。
 
 换端口用环境变量：`$env:PORT=5050`。
 
@@ -118,21 +118,43 @@ python predict.py --ckpt runs\mobilenet_v3_small-20261204-scene\best.pt --image 
 python app.py
 ```
 
-浏览器打开 <http://127.0.0.1:5000>，测试账号 **admin / 123456**（另有 zhang、li 两个检验员账号）。
+浏览器打开 <http://127.0.0.1:5000>，本地演示账号 **admin / 123456**（未设置 `SHIAN_ADMIN_PASSWORD` 时）。
 
 | 功能 | 路由 | 说明 |
 |---|---|---|
-| 登录 | `/login` | werkzeug 密码哈希，会话保持 |
-| 检测 | `/` | 选批次 → 上传照片 → 模型判定 + 置信度 + Grad-CAM |
-| 台账 | `/records` | 按食材/状态/日期筛选，支持人工复核 |
-| 看板 | `/stats` | ECharts：14 天趋势、状态分布、食材/供应商不合格率 |
-| 导出 | `/records.csv` | 带 BOM 的 CSV，Excel 直接打开不乱码 |
-| 接口 | `/api/predict`、`/api/stats` | 前后端解耦，答辩演示可单独调 |
+| 登录 / 注册 | `/login`、`/register` | werkzeug 密码哈希，会话保持；CSRF 令牌防护 |
+| 检测 | `/` | 选批次 → 上传照片（ZIP 自动解压）→ 逐张显示进度 → 模型判定 + 置信度 + Grad-CAM |
+| 批次 | `/batches` | 查看全部到货批次、检测量、合格/不合格/待复核统计，并可新建批次 |
+| 台账 | `/records` | 按食材/状态/日期筛选，分页显示，支持人工复核与撤销复核 |
+| 看板 | `/stats` | ECharts：14 天趋势、状态分布、食材/供应商不合格率（统计结果缓存 30 秒） |
+| 导出 | `/records.csv` | 带 BOM 的 CSV，跟随当前筛选条件，Excel 直接打开不乱码 |
+| 接口 | `/api/predict`、`/api/stats` | 前后端解耦，答辩演示可单独调；推理接口带频率限制与并发上限 |
 | 可解释性 | `/api/cam`、`/api/occlusion`、`/api/cam_compare` | 换类别看热力图、7×7 遮挡敏感度、多种归因方法对比 |
 
 判定规则：置信度 < 0.6 → **待复核**；否则按 `*_rotten` → 不合格、`*_fresh` → 合格。
 
-**上线前务必改掉默认演示口令**：三个账号口令统一为 123456，仅限本地演示；再用 `SECRET_KEY` 环境变量替换代码里的默认签名密钥。
+## 安全与运行配置
+
+| 环境变量 | 默认值 | 作用 |
+|---|---|---|
+| `SECRET_KEY` | 未设置时每次启动随机生成 | 会话签名密钥；生产环境请固定配置，否则重启后需重新登录 |
+| `SHIAN_ADMIN_PASSWORD` | 本地演示 `123456`；`SHIAN_PUBLIC=1` 或 `SHIAN_STRICT=1` 时随机生成并打印到日志 | admin 账号口令，上线务必显式设置 |
+| `SHIAN_INFER_RATE_PER_MIN` | `30` | 每个用户/IP 每分钟推理次数上限（遮挡/归因对比一次记 5 次，批量按张数计），超限返回 429 |
+| `SHIAN_INFER_CONCURRENCY` | `2` | 同时进入模型的推理请求数（信号量排队，超时 90 秒返回 503） |
+| `SHIAN_MAX_IMAGE_PIXELS` | `40000000` | 上传图片像素上限，防解压炸弹与超大图耗尽内存 |
+| `SHIAN_STATS_CACHE_TTL` | `30` | `/api/stats` 结果缓存秒数，写入或复核后自动失效 |
+| `RECALL_AUTH_TIMEOUT` | `4.0` | 调用主站统一认证接口的超时秒数；主站不可达时短路熔断 20 秒 |
+| `SESSION_COOKIE_SECURE` | 未设置 | 设为 `1` 时 Cookie 仅走 HTTPS（线上有 HTTPS 时建议开启） |
+
+已内置的安全机制：所有 POST/PUT/PATCH/DELETE 校验 CSRF 令牌（表单隐藏域 `_csrf` + fetch 自动附带 `X-CSRF-Token`）；上传只接受 JPEG/PNG/WebP 并按像素上限校验，统一重编码为 JPG（丢弃 EXIF）；`/media/` 只放行 `uploads/` 目录并做真实路径校验；响应带 `X-Content-Type-Options` / `X-Frame-Options` / `Referrer-Policy`；请求日志写入 `logs/app.log`（2 MB 轮转，保留 3 份）；403/404/413/500 均有友好错误页（`/api/` 返回 JSON）。
+
+## 回归测试
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+22 条用例覆盖：`decision.decide` 阈值边界（0.39/0.40）、`filter_records` 组合筛选、CSRF 拦截与放行、上传格式校验与路径穿越、推理限流、台账分页与 CSV 导出、复核与撤销复核、看板缓存失效、ECharts 按需加载、安全响应头。
 
 ## 模型实验室（可解释性可视化）
 
@@ -191,8 +213,9 @@ python dev\seed_demo.py --per-class 20 --reset
 ├── train.py             # 迁移学习训练（基础增强）
 ├── train_rand.py        # 背景随机化训练（彩色塑料背景 + 多果 + 霉斑）
 ├── predict.py           # 命令行单图推理
-├── templates/           # login / upload / try / records / stats / base
-├── static/              # style.css + echarts.min.js（本地，离线可用）
+├── templates/           # login / register / upload / try / gallery / records / stats / model / batches / error / base
+├── static/              # style.css + v4.css + lab.css + fix.css、echarts.min.js（仅看板/模型页按需加载）
+├── tests/               # unittest 回归测试（22 条）
 ├── sql/schema_mysql.sql # MySQL 8.0 建库建表 DDL
 ├── scripts/             # 实验流水线：build_dataset / resplit_by_group / export_onnx
 │                        #                  build_atlas / init_mysql / verify_mysql / 泄漏体检
@@ -205,6 +228,7 @@ python dev\seed_demo.py --per-class 20 --reset
 ├── models/              # ONNX 模型 + 分类头权重 + meta（服务器用）
 ├── runs/<实验名>/        # best.pt（只保留当前在用的一个）
 ├── uploads/             # 上传图 + 热力图（try/ 下为试算图）
+├── logs/                # 运行日志 app.log（轮转，已 gitignore）
 └── instance/shian.db    # 默认 SQLite
 ```
 
@@ -219,7 +243,9 @@ python dev\seed_demo.py --per-class 20 --reset
 | 某类准确率一直很低 | 该类样本太少 → 加权采样默认已开，仍差就补数据 |
 | 官方源下载只有 100 KB/s | 换镜像：`https://mirrors.aliyun.com/pytorch-wheels/` |
 | 显存空着却报 `CUDA error: out of memory` | 驱动层上下文异常，临时方案：`$env:CUDA_VISIBLE_DEVICES='-1'` 走 CPU |
-| test_client 请求 `/media/...` 返 404，浏览器正常 | Flask 测试客户端对 `path` 转换器的差异，以真实 HTTP 为准（`dev\smoke_http.py`） |
+| 提交表单/调接口返回 403「请求校验失败」 | 页面放了太久导致会话里的 CSRF 令牌失效，刷新页面重试即可 |
+| 推理接口返回 429「操作太频繁」 | 触发了 `SHIAN_INFER_RATE_PER_MIN` 限流，等提示秒数后再试或调大该变量 |
+| 公网模式下不知道 admin 口令 | 启动日志里有一行「随机管理员口令」，用 `journalctl -u 服务名 | grep 管理员口令` 查看，或直接设置 `SHIAN_ADMIN_PASSWORD` |
 | `net start MySQL80` 报“无法打开服务” | 未以管理员身份运行命令行 |
 | 连接 MySQL 报 1045 | 口令错或未提供；连接串里的特殊字符要 URL 编码（`@` → `%40`） |
 
