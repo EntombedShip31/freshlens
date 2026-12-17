@@ -11,6 +11,8 @@
     } catch (e) {}
   </script>
   <title>{% block title %}食安慧眼{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+  <meta name="theme-color" content="#0B7A43">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='v4.css') }}">
 </head>
@@ -18,7 +20,10 @@
 <i class="v4-progress" id="v4Progress" aria-hidden="true"></i>
 
 <header class="v3-top">
-  <a class="v3-brand" href="{{ url_for('upload_page') }}">食安慧眼</a>
+  <a class="v3-brand" href="{{ url_for('upload_page') }}" aria-label="食安慧眼">
+    <img class="v3-brand-logo" src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="32" height="32">
+    <span>食安慧眼</span>
+  </a>
   <nav class="v3-nav">
     {% if session.uid %}
       <a href="{{ url_for('upload_page') }}" class="{% if request.endpoint == 'upload_page' %}on{% endif %}">批次检测</a>
@@ -54,7 +59,7 @@
 <footer class="v3-foot">
   <div class="v3-foot-in">
     <div>
-      <div class="v3-foot-brand">食安慧眼</div>
+      <div class="v3-foot-brand"><img class="v3-foot-logo" src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="24" height="24"><span>食安慧眼</span></div>
       <p class="v3-foot-note">面向食堂收货与日常巡检的食材新鲜度辅助判断工具。识别结果仅供参考，食材验收仍需结合现场观察与食品安全规范。</p>
     </div>
     <div class="v3-foot-meta">

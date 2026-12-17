@@ -53,7 +53,8 @@ app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
     "DATABASE_URL", f"sqlite:///{(BASE / 'instance' / 'shian.db').as_posix()}"
 )
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 64 * 1024 * 1024
+MAX_BATCH_FILES = 20
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE") == "1"
@@ -399,6 +400,51 @@ def review(rid: int):
 
 
 # ---------------------------------------------------------------- 接口
+def _store_and_predict(batch: Batch, img: Image.Image) -> dict:
+    """保存原图、推理、生成 Grad-CAM，并写入一条检测记录。"""
+    day = datetime.now().strftime("%Y%m%d")
+    (UPLOAD_DIR / day).mkdir(exist_ok=True)
+    name = uuid.uuid4().hex[:12]
+    rel = f"uploads/{day}/{name}.jpg"
+    img.convert("RGB").save(BASE / rel, quality=92)
+
+    result = ENGINE.predict(img)
+    cam_rel = None
+    try:
+        cam_abs = ENGINE.cam_overlay(img, CAM_DIR / f"{name}.png", result.get("index"))
+        cam_rel = f"uploads/cam/{cam_abs.name}"
+    except Exception:
+        pass
+
+    rec = Record(
+        batch_id=batch.id, food=batch.food, label=result["label"],
+        confidence=result["confidence"], status=decide_status(result["label"], result["confidence"]),
+        operator=current_operator(), image_path=rel, cam_path=cam_rel,
+    )
+    db.session.add(rec)
+    db.session.commit()
+
+    return {
+        "record_id": rec.id,
+        "label": result["label"],
+        "food": result["food"],
+        "state": result["state"],
+        "confidence": round(result["confidence"], 4),
+        "p_rot": round(result.get("p_rot", 0.0), 4),
+        "status": rec.status,
+        "probs": result["probs"],
+        "image_url": url_for("media", filename=rel),
+        "cam_url": url_for("media", filename=cam_rel) if cam_rel else None,
+    }
+
+
+@app.errorhandler(413)
+def payload_too_large(e):
+    if request.path.startswith("/api/"):
+        return jsonify({"ok": False, "error": "上传内容过大：一次最多 20 张图片，总大小不超过 64 MB"}), 413
+    return "上传内容过大", 413
+
+
 @app.route("/api/predict", methods=["POST"])
 @login_required
 def api_predict():
@@ -416,45 +462,57 @@ def api_predict():
     except Exception:
         return jsonify({"ok": False, "error": "无法解析图片"}), 400
 
-    day = datetime.now().strftime("%Y%m%d")
-    (UPLOAD_DIR / day).mkdir(exist_ok=True)
-    name = uuid.uuid4().hex[:12]
-    rel = f"uploads/{day}/{name}.jpg"
-    img.convert("RGB").save(BASE / rel, quality=92)
-
-    result = None
     try:
-        result = ENGINE.predict(img)
+        data = _store_and_predict(batch, img)
     except Exception as exc:
+        db.session.rollback()
         app.logger.exception("推理失败")
         return jsonify({"ok": False, "error": f"推理失败：{exc}"}), 500
-    cam_rel = None
-    try:
-        cam_abs = ENGINE.cam_overlay(img, CAM_DIR / f"{name}.png", result.get("index"))
-        cam_rel = f"uploads/cam/{cam_abs.name}"
-    except Exception:
-        pass
 
-    rec = Record(
-        batch_id=batch.id, food=batch.food, label=result["label"],
-        confidence=result["confidence"], status=decide_status(result["label"], result["confidence"]),
-        operator=current_operator(), image_path=rel, cam_path=cam_rel,
-    )
-    db.session.add(rec)
-    db.session.commit()
+    return jsonify({"ok": True, **data, "batch": {"code": batch.code, "supplier": batch.supplier}})
 
+
+@app.route("/api/batch_predict", methods=["POST"])
+@login_required
+def api_batch_predict():
+    """批量检测：一次最多 20 张，逐张推理并写入同一个到货批次。"""
+    if ENGINE is None:
+        return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
+    batch_id = request.form.get("batch_id", type=int)
+    files = [f for f in request.files.getlist("images") if f and f.filename]
+    if not batch_id or not files:
+        return jsonify({"ok": False, "error": "缺少图片或批次"}), 400
+    if len(files) > MAX_BATCH_FILES:
+        return jsonify({"ok": False, "error": f"一次最多检测 {MAX_BATCH_FILES} 张图片，请分批提交"}), 400
+    batch = db.get_or_404(Batch, batch_id)
+
+    results = []
+    for idx, file in enumerate(files):
+        item: dict = {"ok": False, "name": file.filename, "index": idx}
+        try:
+            img = Image.open(file.stream)
+            img.load()
+            item.update(_store_and_predict(batch, img))
+            item["ok"] = True
+        except Exception as exc:
+            db.session.rollback()
+            app.logger.warning("批量检测第 %d 张失败：%s", idx + 1, exc)
+            item["error"] = "图片无法解析或推理失败"
+        results.append(item)
+
+    ok_items = [r for r in results if r.get("ok")]
+    summary = {
+        "total": len(results),
+        "ok": len(ok_items),
+        "pass": sum(1 for r in ok_items if r["status"] == "合格"),
+        "fail": sum(1 for r in ok_items if r["status"] == "不合格"),
+        "pending": sum(1 for r in ok_items if r["status"] == "待复核"),
+    }
     return jsonify({
-        "ok": True,
-        "record_id": rec.id,
-        "label": result["label"],
-        "food": result["food"],
-        "state": result["state"],
-        "confidence": round(result["confidence"], 4),
-        "status": rec.status,
-        "probs": result["probs"],
-        "image_url": url_for("media", filename=rel),
-        "cam_url": url_for("media", filename=cam_rel) if cam_rel else None,
-        "batch": {"code": batch.code, "supplier": batch.supplier},
+        "ok": len(ok_items) > 0,
+        "batch": {"id": batch.id, "code": batch.code, "supplier": batch.supplier},
+        "summary": summary,
+        "results": results,
     })
 
 

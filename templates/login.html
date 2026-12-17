@@ -3,7 +3,6 @@
 {% block body %}
 <section class="v3-auth">
   <div class="v3-auth-left">
-    <a class="v3-auth-logo" href="{{ url_for('upload_page') }}">食安慧眼</a>
     <div class="v3-auth-copy">
       <h1>拍一张<br><em>就知道新不新鲜</em></h1>
       <p>拍完立刻出判定结果，还能看到模型在图片里关注的位置。记录挂在对应的到货批次上，事后按批次就能查回来。</p>
@@ -13,13 +12,14 @@
         <div><span>03</span><b>拿不准的会标成待复核</b></div>
       </div>
     </div>
-    <div class="login-stage" data-parallax-scene aria-hidden="true">
-      <img class="s-banana" data-depth="20" src="{{ url_for('static', filename='img/produce/banana.webp') }}" alt="">
-      <img class="s-cucumber" data-depth="28" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
-      <img class="s-apple" data-depth="12" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
-      <img class="s-orange" data-depth="16" src="{{ url_for('static', filename='img/produce/orange.webp') }}" alt="">
-      <img class="s-tomato" data-depth="24" src="{{ url_for('static', filename='img/produce/tomato.webp') }}" alt="">
-      <img class="s-potato" data-depth="14" src="{{ url_for('static', filename='img/produce/potato.webp') }}" alt="">
+    <div class="login-stage" id="fruitStage" aria-hidden="true">
+      <img class="s-banana" data-fruit="banana" draggable="false" src="{{ url_for('static', filename='img/produce/banana.webp') }}" alt="">
+      <img class="s-cucumber" data-fruit="cucumber" draggable="false" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
+      <img class="s-apple" data-fruit="apple" draggable="false" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
+      <img class="s-orange" data-fruit="orange" draggable="false" src="{{ url_for('static', filename='img/produce/orange.webp') }}" alt="">
+      <img class="s-tomato" data-fruit="tomato" draggable="false" src="{{ url_for('static', filename='img/produce/tomato.webp') }}" alt="">
+      <img class="s-potato" data-fruit="potato" draggable="false" src="{{ url_for('static', filename='img/produce/potato.webp') }}" alt="">
+      <span class="login-stage-hint">按住水果，可以拖起来扔</span>
     </div>
   </div>
   <div class="v3-auth-right">

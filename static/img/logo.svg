@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="食安慧眼">
+  <defs>
+    <linearGradient id="flg" x1="6" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#19A85E"/>
+      <stop offset="1" stop-color="#07572F"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="19" fill="url(#flg)"/>
+  <path d="M42.6 9.2c6.2-1.4 10.6 1.3 11.9 7.1-6.3 1.8-10.9-.7-11.9-7.1z" fill="#BDF37F"/>
+  <path d="M10.2 33.4C16.7 21.2 47.3 21.2 53.8 33.4 47.3 45.4 16.7 45.4 10.2 33.4Z" fill="#FFFFFF"/>
+  <circle cx="32" cy="33.4" r="9.7" fill="#FFB020"/>
+  <circle cx="32" cy="33.4" r="4.7" fill="#0B3D23"/>
+  <circle cx="34.8" cy="30.4" r="2" fill="#FFFFFF"/>
+</svg>

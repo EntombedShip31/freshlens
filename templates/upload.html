@@ -6,7 +6,7 @@
     <div class="hero4-aura" aria-hidden="true"></div>
     <div>
       <h1>这批菜怎么样<br><em>拍一张</em>就知道</h1>
-      <p class="lead">拍下食材，马上看到它新不新鲜、模型最看重图里哪一块。结果自动挂到对应的到货批次，事后按批次就能查回来。</p>
+      <p class="lead">拍下食材，或者一次拖进一整批照片、压缩包，先看清单、确认后统一分析。每张图都能看到新不新鲜、模型最看重哪一块，结果自动挂到对应的到货批次。</p>
       <div class="v3-actions">
         <a class="v3-btn" href="#desk">开始检测</a>
         <a class="v3-btn line" href="{{ url_for('gallery_page') }}">去样张库挑一张</a>
@@ -42,7 +42,7 @@
     <div class="v3-sec-head">
       <div>
         <h2>开始一项检测</h2>
-        <p>先选到货批次，再把食材照片拖进来。</p>
+        <p>选好在货批次，一次拖进一批食材照片或压缩包，确认后再统一分析。</p>
       </div>
       <a href="{{ url_for('records_page') }}">查看检测台账 →</a>
     </div>
@@ -85,18 +85,28 @@
 
           <div class="v3-label-row">
             <b>食材照片</b>
-            <span>JPG · PNG · 不超过 16 MB</span>
+            <span>一次最多 20 张 · JPG / PNG / ZIP</span>
           </div>
-          <div class="v3-drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入食材照片">
-            <input type="file" id="file" name="image" accept="image/*" required>
-            <span class="big">拖一张照片到这里</span>
-            <span class="small">或点击选择设备里的图片</span>
-            <span class="name" id="fileName">支持手机拍摄与本地图片</span>
+          <div class="v3-drop batch-drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入食材照片或压缩包">
+            <input type="file" id="file" name="image" accept="image/*,.zip,application/zip" multiple hidden>
+            <span class="big">拖入一批食材照片</span>
+            <span class="small">或点击一次选多张图片，也可以直接拖入 <b>.zip</b> 压缩包</span>
+            <span class="name" id="fileName">选好后先看清单，确认无误再开始分析</span>
           </div>
-          <img id="preview" class="v3-preview" alt="食材照片预览" hidden>
 
-          <button class="v3-btn" type="submit" style="width:100%;margin-top:24px" {% if not engine_ok or not batches %}disabled{% endif %}>开始检测</button>
-          <p style="margin:12px 0 0;font-size:14.5px;color:var(--muted)">置信度低于 {{ '%.0f'|format(threshold*100) }}% 时，结果会被标记为待复核。</p>
+          <div class="stage-box" id="stage" hidden>
+            <div class="stage-head">
+              <div>
+                <b id="stageTitle">待检测清单 · 0 张</b>
+                <span id="stageHint">还没有确认，确认后才会写入台账</span>
+              </div>
+              <button type="button" class="stage-clear" id="stageClear">清空</button>
+            </div>
+            <div class="stage-grid" id="stageGrid"></div>
+          </div>
+
+          <button class="v3-btn" id="runBtn" type="submit" style="width:100%;margin-top:20px" disabled>确认并开始分析</button>
+          <p style="margin:12px 0 0;font-size:14.5px;color:var(--muted)">置信度低于 {{ '%.0f'|format(threshold*100) }}% 时，结果会被标记为待复核；批量结果会一次写入同一批次台账。</p>
         </form>
       </div>
 
@@ -106,8 +116,8 @@
 
         <div id="empty" class="v3-result-empty">
           <span class="ring">◎</span>
-          <b>等待一张食材照片</b>
-          <p>上传后这里会显示状态判断、各类别概率和 Grad-CAM 热力图。</p>
+          <b>等待一批食材照片</b>
+          <p>选好图片并在左侧确认后，这里会显示批量汇总和每张图的判断。</p>
         </div>
 
         <div id="result" hidden></div>
@@ -154,13 +164,13 @@
 <section class="journey" id="journey">
   <div class="journey-in">
     <div class="journey-copy">
-      <h2>一张照片走完的流程</h2>
-      <p class="journey-sub">往下滚，看这张照片从按下快门到写进台账的全过程。</p>
+      <h2>一批照片走完的流程</h2>
+      <p class="journey-sub">往下滚，看食材照片从确认清单到写进台账的全过程。</p>
       <ol class="journey-steps">
         <li class="jstep is-active">
           <b>01</b>
           <h3>拍照上传</h3>
-          <p>在收货现场拍一张食材照片，或者从样张库里拖一张测试图进来。</p>
+          <p>在收货现场拍一张，或者一次选多张照片、拖入 ZIP 压缩包；确认清单后，整批统一分析。</p>
         </li>
         <li class="jstep">
           <b>02</b>
@@ -236,57 +246,264 @@
 
 {% block scripts %}
 <script>window.SH_FOOD_CN = {{ food_map | tojson }};</script>
+<script src="{{ url_for('static', filename='vendor/jszip.min.js') }}"></script>
 <script src="{{ url_for('static', filename='detect.js') }}"></script>
 <script>
-const fileInput = document.getElementById('file');
-const preview = document.getElementById('preview');
-const drop = document.getElementById('drop');
-const resultBox = document.getElementById('result');
+(function () {
+  const MAX_FILES = 20;
+  const MAX_SIZE = 8 * 1024 * 1024;
+  const IMG_RE = /\.(jpe?g|png|webp|bmp)$/i;
+  const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', bmp: 'image/bmp' };
 
-function showPreview() {
-  const file = fileInput.files[0];
-  if (!file) return;
-  preview.src = URL.createObjectURL(file);
-  preview.hidden = false;
-  document.getElementById('fileName').textContent = file.name;
-}
-drop.addEventListener('click', e => { if (e.target !== fileInput) fileInput.click(); });
-drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
-['dragover', 'dragenter'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('hover'); }));
-['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('hover'); }));
-drop.addEventListener('drop', e => { if (e.dataTransfer.files[0]) { fileInput.files = e.dataTransfer.files; showPreview(); } });
-fileInput.addEventListener('change', showPreview);
+  const fileInput = document.getElementById('file');
+  const drop = document.getElementById('drop');
+  const stage = document.getElementById('stage');
+  const stageGrid = document.getElementById('stageGrid');
+  const stageTitle = document.getElementById('stageTitle');
+  const stageHint = document.getElementById('stageHint');
+  const stageClear = document.getElementById('stageClear');
+  const runBtn = document.getElementById('runBtn');
+  const resultBox = document.getElementById('result');
+  const emptyBox = document.getElementById('empty');
+  const resActions = document.getElementById('resActions');
+  const form = document.getElementById('f');
+  const batchSelect = document.getElementById('batchSelect');
+  const fileName = document.getElementById('fileName');
+  const canRun = {{ 'true' if engine_ok and batches else 'false' }};
 
-document.getElementById('f').addEventListener('submit', async e => {
-  e.preventDefault();
-  const btn = e.target.querySelector('button[type=submit]');
-  const origin = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = '正在分析…';
-  try {
-    const res = await fetch('/api/predict', { method: 'POST', body: new FormData(e.target) });
-    const data = await res.json();
-    if (!data.ok) throw new Error(data.error || '检测失败');
-    render(data);
-  } catch (err) {
-    if (window.shToast) shToast('检测失败：' + err.message, 'bad'); else alert('检测失败：' + err.message);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = origin;
+  let staged = [];      // { file, name, url }
+  let busy = false;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-});
+  function toast(msg, kind) {
+    if (window.shToast) shToast(msg, kind); else alert(msg);
+  }
+  function shortName(name) {
+    const s = String(name || '');
+    return s.length > 20 ? s.slice(0, 10) + '…' + s.slice(-8) : s;
+  }
+  function clearStaged() {
+    staged.forEach(it => { try { URL.revokeObjectURL(it.url); } catch (e) {} });
+    staged = [];
+    renderStage();
+  }
 
-function render(data) {
-  document.getElementById('empty').hidden = true;
-  resultBox.hidden = false;
-  const note = data.status === '待复核'
-    ? '置信度低于阈值，已标记为待复核，请人工确认后再决定是否入库。'
-    : '结果已自动记入台账。判断仅供参考，仍需结合实际观察。';
-  SH.renderResult(resultBox, data, {
-    meta: data.batch.code + ' · ' + data.batch.supplier + ' · 记录 #' + data.record_id + ' · ' + data.status,
-    note: note
+  function renderStage() {
+    const n = staged.length;
+    stage.hidden = n === 0;
+    stageTitle.textContent = '待检测清单 · ' + n + ' 张';
+    stageHint.textContent = n ? '还没有确认，确认后才会写入台账' : '';
+    if (n) {
+      stageGrid.innerHTML = staged.map((it, i) =>
+        '<div class="stage-item">' +
+          '<img src="' + it.url + '" alt="">' +
+          '<span class="stage-idx">' + (i + 1) + '</span>' +
+          '<button type="button" class="stage-del" data-i="' + i + '" aria-label="移除第 ' + (i + 1) + ' 张">×</button>' +
+          '<span class="stage-name" title="' + esc(it.name) + '">' + esc(shortName(it.name)) + '</span>' +
+        '</div>'
+      ).join('');
+      fileName.textContent = '已选 ' + n + ' 张，等待确认后开始分析';
+    } else {
+      stageGrid.innerHTML = '';
+      fileName.textContent = '选好后先看清单，确认无误再开始分析';
+    }
+    runBtn.disabled = busy || !canRun || n === 0;
+    runBtn.textContent = busy ? '正在分析 ' + n + ' 张…' : (n ? '确认并开始分析（' + n + ' 张）' : '确认并开始分析');
+  }
+
+  async function addFiles(fileList) {
+    const list = Array.prototype.slice.call(fileList || []);
+    if (!list.length) return;
+    let skipped = 0, added = 0;
+    for (const f of list) {
+      const name = f.name || 'image.jpg';
+      const isZip = /\.zip$/i.test(name) || f.type === 'application/zip' || f.type === 'application/x-zip-compressed';
+      if (isZip) {
+        if (f.size > 30 * 1024 * 1024) { skipped++; continue; }
+        try {
+          if (!window.JSZip) throw new Error('解压组件未就绪');
+          const zip = await window.JSZip.loadAsync(f);
+          const entries = Object.values(zip.files)
+            .filter(e => !e.dir && !/(^|\/)__MACOSX\//.test(e.name) && !/(^|\/)\./.test(e.name) && IMG_RE.test(e.name))
+            .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+          for (const e of entries) {
+            if (staged.length >= MAX_FILES) { skipped++; continue; }
+            const blob = await e.async('blob');
+            if (blob.size > MAX_SIZE) { skipped++; continue; }
+            const base = e.name.split('/').pop();
+            const ext = (base.split('.').pop() || 'jpg').toLowerCase();
+            const file = new File([blob], base, { type: MIME[ext] || 'image/jpeg' });
+            staged.push({ file, name: base, url: URL.createObjectURL(file) });
+            added++;
+          }
+        } catch (err) {
+          toast('压缩包「' + name + '」解析失败：' + (err && err.message || '不是有效的 ZIP'), 'bad');
+        }
+        continue;
+      }
+      const ext = (name.split('.').pop() || '').toLowerCase();
+      if (!(IMG_RE.test(name) || (f.type || '').startsWith('image/'))) { skipped++; continue; }
+      if (f.size > MAX_SIZE) { skipped++; continue; }
+      if (staged.length >= MAX_FILES) { skipped++; continue; }
+      const renamed = new File([f], name, { type: f.type || MIME[ext] || 'image/jpeg' });
+      staged.push({ file: renamed, name, url: URL.createObjectURL(f) });
+      added++;
+    }
+    if (skipped > 0 && added === 0) toast('没有可用的图片：一次最多 ' + MAX_FILES + ' 张，单张不超过 8 MB', 'bad');
+    else if (skipped > 0) toast('已加入 ' + added + ' 张，' + (staged.length >= MAX_FILES ? '达到上限 20 张' : '其余 ' + skipped + ' 项被跳过'), 'ok');
+    else if (added > 0) toast('已加入 ' + added + ' 张，确认后开始分析', 'ok');
+    renderStage();
+    if (added > 0 && runBtn.scrollIntoView) {
+      setTimeout(function () { runBtn.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
+    }
+  }
+
+  drop.addEventListener('click', e => { if (e.target !== fileInput) fileInput.click(); });
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+  ['dragover', 'dragenter'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('hover'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('hover'); }));
+  drop.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+  fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
+  stageGrid.addEventListener('click', e => {
+    const btn = e.target.closest('.stage-del');
+    if (!btn) return;
+    const i = parseInt(btn.dataset.i, 10);
+    const [it] = staged.splice(i, 1);
+    if (it) { try { URL.revokeObjectURL(it.url); } catch (err) {} }
+    renderStage();
   });
-  document.getElementById('resActions').hidden = false;
-}
+  stageClear.addEventListener('click', clearStaged);
+
+  /* ---------- 分析渲染 ---------- */
+  function statusTone(s) { return s === '不合格' ? 'bad' : s === '待复核' ? 'warn' : 'ok'; }
+
+  function renderSingle(data) {
+    resultBox.hidden = false;
+    emptyBox.hidden = true;
+    const note = data.status === '待复核'
+      ? '置信度低于阈值，已标记为待复核，请人工确认后再决定是否入库。'
+      : '结果已自动记入台账。判断仅供参考，仍需结合实际观察。';
+    SH.renderResult(resultBox, data, {
+      meta: data.batch.code + ' · ' + data.batch.supplier + ' · 记录 #' + data.record_id + ' · ' + data.status,
+      note: note
+    });
+    resActions.hidden = false;
+  }
+
+  function renderBatch(data) {
+    const sm = data.summary;
+    const batch = data.batch;
+    const items = data.results;
+    emptyBox.hidden = true;
+    resultBox.hidden = false;
+    resultBox.innerHTML =
+      '<div class="bres">' +
+        '<div class="bres-head">' +
+          '<div>' +
+            '<span class="v3-badge ok">批次检测完成</span>' +
+            '<p class="bres-sub">' + esc(batch.code) + ' · ' + esc(batch.supplier) + ' · 共 ' + sm.total + ' 张，已写入台账</p>' +
+          '</div>' +
+          '<div class="bres-sum">' +
+            '<span class="sum-chip ok"><b>' + sm.pass + '</b>合格</span>' +
+            '<span class="sum-chip bad"><b>' + sm.fail + '</b>不合格</span>' +
+            '<span class="sum-chip warn"><b>' + sm.pending + '</b>待复核</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="bres-grid">' +
+          items.map(function (it, i) {
+            if (!it.ok) {
+              return '<div class="bres-tile fail" data-i="' + i + '"><span class="bres-fail">第 ' + (i + 1) + ' 张<br>无法识别</span><span class="bres-name">' + esc(shortName(it.name)) + '</span></div>';
+            }
+            const tone = statusTone(it.status);
+            return '<button type="button" class="bres-tile ' + tone + (i === 0 ? ' active' : '') + '" data-i="' + i + '">' +
+              '<img src="' + esc(it.image_url) + '" alt="">' +
+              '<span class="bres-tag ' + tone + '">' + esc(SH.foodCn(it.food) + ' · ' + SH.stateCn(it.state)) + '</span>' +
+              '<span class="bres-conf">' + (it.confidence * 100).toFixed(1) + '%</span>' +
+            '</button>';
+          }).join('') +
+        '</div>' +
+        '<div class="bres-detail" id="bresDetail"></div>' +
+      '</div>';
+
+    const detail = resultBox.querySelector('#bresDetail');
+    function show(i) {
+      const it = items[i];
+      if (!it || !it.ok) return;
+      const idx = items.filter(function (x) { return x.ok; }).indexOf(it);
+      SH.renderResult(detail, it, {
+        meta: batch.code + ' · ' + batch.supplier + ' · 第 ' + (idx + 1) + ' 张 · 记录 #' + it.record_id + ' · ' + it.status + ' · ' + it.name,
+        note: it.status === '待复核'
+          ? '置信度低于阈值，已标记为待复核，请在台账里人工确认。'
+          : '已写入台账，点击上方小图可以切换查看其它结果。'
+      });
+    }
+    resultBox.querySelectorAll('.bres-tile').forEach(function (t) {
+      t.addEventListener('click', function () {
+        if (!t.classList.contains('bres-tile') || t.classList.contains('fail')) return;
+        resultBox.querySelectorAll('.bres-tile').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        show(parseInt(t.dataset.i, 10));
+      });
+    });
+    const firstOk = items.findIndex(function (x) { return x.ok; });
+    if (firstOk >= 0) show(firstOk);
+    resActions.hidden = false;
+  }
+
+  function renderLoading(n) {
+    emptyBox.hidden = true;
+    resActions.hidden = true;
+    resultBox.hidden = false;
+    resultBox.innerHTML =
+      '<div class="bres-loading" role="status">' +
+        '<div class="bres-spin" aria-hidden="true"></div>' +
+        '<b>正在逐张分析 ' + n + ' 张图片…</b>' +
+        '<p>模型正在推理并生成 Grad-CAM 热力图，完成后会一次性写入台账。</p>' +
+        '<div class="bres-bar"><i></i></div>' +
+      '</div>';
+  }
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (busy) return;
+    if (!staged.length) { toast('请先选择图片或 ZIP 压缩包', 'bad'); return; }
+    if (!batchSelect.value) { toast('请先选择到货批次', 'bad'); return; }
+    const n = staged.length;
+    busy = true;
+    renderStage();
+    renderLoading(n);
+    const fd = new FormData();
+    fd.append('batch_id', batchSelect.value);
+    staged.forEach(it => fd.append('images', it.file, it.name));
+    try {
+      const res = await fetch('/api/batch_predict', { method: 'POST', body: fd });
+      let data = null;
+      try { data = await res.json(); } catch (err) {}
+      if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('检测失败（' + res.status + '）'));
+      if (n === 1 && data.results.length === 1 && data.results[0].ok) {
+        const only = data.results[0];
+        only.batch = data.batch;
+        renderSingle(only);
+      } else {
+        renderBatch(data);
+      }
+      toast('检测完成：' + data.summary.ok + ' 张已写入台账', 'ok');
+      clearStaged();
+      const rb = document.getElementById('bresDetail') || resultBox.querySelector('.res4');
+      if (rb && rb.scrollIntoView) rb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (err) {
+      resultBox.hidden = true;
+      emptyBox.hidden = false;
+      toast('检测失败：' + err.message, 'bad');
+    } finally {
+      busy = false;
+      renderStage();
+    }
+  });
+
+  renderStage();
+})();
 </script>
 {% endblock %}
