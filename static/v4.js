@@ -119,30 +119,66 @@
   if (journey) {
     var steps = Array.prototype.slice.call(journey.querySelectorAll('.jstep'));
     var panels = Array.prototype.slice.call(journey.querySelectorAll('.jpanel'));
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var currentStep = -1;
+
     function setStep(k) {
-      steps.forEach(function (s, i) { s.classList.toggle('is-active', i === k); });
-      panels.forEach(function (p, i) { p.classList.toggle('is-active', i === k); });
+      if (k === currentStep) return;
+      currentStep = k;
+      steps.forEach(function (s, i) {
+        s.classList.toggle('is-active', i === k);
+        s.classList.toggle('is-done', i < k);
+        var btn = s.querySelector('.jstep-btn');
+        if (btn) btn.setAttribute('aria-expanded', i === k ? 'true' : 'false');
+      });
+      panels.forEach(function (p, i) {
+        p.classList.toggle('is-active', i === k);
+        p.classList.toggle('is-before', i < k);
+        p.setAttribute('aria-hidden', i === k ? 'false' : 'true');
+      });
     }
+
+    function isDesktop() { return window.innerWidth > 900; }
+    function headHeight() {
+      var top = document.querySelector('.v3-top');
+      return top ? top.offsetHeight : 64;
+    }
+    function trackInfo() {
+      var head = headHeight();
+      var rect = journey.getBoundingClientRect();
+      var travel = Math.max(1, rect.height - window.innerHeight + head);
+      return { head: head, top: rect.top, travel: travel };
+    }
+    function progressStep() {
+      if (!isDesktop()) return 0;
+      var t = trackInfo();
+      var prog = Math.min(0.999999, Math.max(0, (t.head - t.top) / t.travel));
+      return Math.min(steps.length - 1, Math.floor(prog * steps.length));
+    }
+
+    steps.forEach(function (s, i) {
+      var btn = s.querySelector('.jstep-btn');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        if (!isDesktop()) return;
+        var t = trackInfo();
+        var y = window.scrollY + t.top - t.head + t.travel * ((i + 0.5) / steps.length);
+        window.scrollTo({ top: Math.max(0, y), behavior: reduceMotion ? 'auto' : 'smooth' });
+      });
+    });
+
     var jTick = false;
     function onJScroll() {
       if (jTick) return;
       jTick = true;
       requestAnimationFrame(function () {
         jTick = false;
-        if (window.innerWidth < 900) return;
-        var mid = window.innerHeight * 0.48;
-        var best = 0, bestD = 1e9;
-        steps.forEach(function (s, i) {
-          var r = s.getBoundingClientRect();
-          var c = r.top + r.height / 2;
-          var d = Math.abs(c - mid);
-          if (d < bestD) { bestD = d; best = i; }
-        });
-        setStep(best);
+        setStep(progressStep());
       });
     }
     window.addEventListener('scroll', onJScroll, { passive: true });
-    onJScroll();
+    window.addEventListener('resize', onJScroll);
+    setStep(progressStep());
   }
 
   /* ---------- 登录页：水果重力物理 ---------- */

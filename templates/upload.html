@@ -162,71 +162,208 @@
 </div>
 
 <section class="journey" id="journey">
-  <div class="journey-in">
-    <div class="journey-copy">
-      <h2>一批照片走完的流程</h2>
-      <p class="journey-sub">往下滚，看食材照片从确认清单到写进台账的全过程。</p>
-      <ol class="journey-steps">
-        <li class="jstep is-active">
-          <b>01</b>
-          <h3>拍照上传</h3>
-          <p>在收货现场拍一张，或者一次选多张照片、拖入 ZIP 压缩包；确认清单后，整批统一分析。</p>
-        </li>
-        <li class="jstep">
-          <b>02</b>
-          <h3>模型判断</h3>
-          <p>MobileNetV3-Small 同时给出品类和新鲜度，置信度低于 60% 的样本标成待复核。</p>
-        </li>
-        <li class="jstep">
-          <b>03</b>
-          <h3>热力图复核</h3>
-          <p>Grad-CAM 标出模型最看重的位置，帮你判断它有没有看错地方。</p>
-        </li>
-        <li class="jstep">
-          <b>04</b>
-          <h3>写入台账</h3>
-          <p>结果自动挂到对应批次。按食材、状态、日期都能筛，也能导出 CSV。</p>
-        </li>
-      </ol>
-    </div>
-    <div class="journey-stage" aria-hidden="true">
-      <div class="jpanel is-active">
-        <div class="jp-card">
-          <div class="jp-view">
-            <img src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
-            <i class="jp-scan"></i>
-            <span class="jp-corner tl"></span><span class="jp-corner tr"></span>
-            <span class="jp-corner bl"></span><span class="jp-corner br"></span>
-          </div>
-          <p class="jp-cap">拍一张照，剩下的交给模型</p>
+  <div class="journey-sticky">
+    <div class="journey-in">
+      <div class="journey-copy">
+        <div class="journey-head">
+          <span class="journey-kicker">从照片到台账 · 4 步</span>
+          <h2>一批照片走完的流程</h2>
+          <p class="journey-sub">往下滚，看食材照片从确认清单到写进台账的全过程。</p>
         </div>
+        <ol class="journey-steps">
+          <li class="jstep is-active">
+            <button class="jstep-btn" type="button" aria-expanded="true">
+              <span class="jstep-no">01</span>
+              <span class="jstep-name">拍照上传</span>
+            </button>
+            <div class="jstep-body"><div class="jstep-body-in">
+              <p>在收货现场拍一张，或者一次选多张照片、拖入 ZIP 压缩包；确认清单后，整批统一分析。</p>
+              <ul class="jstep-facts">
+                <li><b>20 张</b><span>单批上限</span></li>
+                <li><b>ZIP</b><span>整包拖入</span></li>
+                <li><b>先确认</b><span>再开始分析</span></li>
+              </ul>
+            </div></div>
+          </li>
+          <li class="jstep">
+            <button class="jstep-btn" type="button" aria-expanded="false">
+              <span class="jstep-no">02</span>
+              <span class="jstep-name">模型判断</span>
+            </button>
+            <div class="jstep-body"><div class="jstep-body-in">
+              <p>MobileNetV3-Small 同时给出品类和新鲜度，三视图平均输出概率；置信度低于 60% 的样本标成待复核。</p>
+              <ul class="jstep-facts">
+                <li><b>12 类</b><span>6 种食材 × 2</span></li>
+                <li><b>3 视图</b><span>TTA 平均</span></li>
+                <li><b>＜ 60%</b><span>自动待复核</span></li>
+              </ul>
+            </div></div>
+          </li>
+          <li class="jstep">
+            <button class="jstep-btn" type="button" aria-expanded="false">
+              <span class="jstep-no">03</span>
+              <span class="jstep-name">热力图复核</span>
+            </button>
+            <div class="jstep-body"><div class="jstep-body-in">
+              <p>Grad-CAM 把模型最依赖的 7×7 特征区域标出来，拖一下滑杆就能和原图对照，检查它有没有看错地方。</p>
+              <ul class="jstep-facts">
+                <li><b>Grad-CAM</b><span>定位依据</span></li>
+                <li><b>7 × 7</b><span>特征网格</span></li>
+                <li><b>原图对比</b><span>滑杆切换</span></li>
+              </ul>
+            </div></div>
+          </li>
+          <li class="jstep">
+            <button class="jstep-btn" type="button" aria-expanded="false">
+              <span class="jstep-no">04</span>
+              <span class="jstep-name">写入台账</span>
+            </button>
+            <div class="jstep-body"><div class="jstep-body-in">
+              <p>每张结果自动挂到对应到货批次。按食材、状态、日期都能筛，也能一键导出 CSV 留档。</p>
+              <ul class="jstep-facts">
+                <li><b>自动入账</b><span>挂到批次</span></li>
+                <li><b>3 维筛选</b><span>食材·状态·日期</span></li>
+                <li><b>CSV</b><span>台账导出</span></li>
+              </ul>
+            </div></div>
+          </li>
+        </ol>
       </div>
-      <div class="jpanel">
-        <div class="jp-card">
-          <span class="jp-badge">黄瓜 · 新鲜</span>
-          <div class="jp-conf">87.1<small>%</small></div>
-          <p class="jp-cap">模型置信度</p>
-          <div class="jp-bars">
-            <i style="--w:87%"></i>
-            <i style="--w:8%"></i>
-            <i style="--w:3%"></i>
+
+      <div class="journey-stage" aria-hidden="true">
+        <div class="jpanel is-active" data-panel="0">
+          <div class="jp-card jp-upload">
+            <div class="jp-top jp-anim" style="--d:0">
+              <span class="jp-step-tag">01 · 批次上传</span>
+              <span class="jp-state"><i></i>清单已确认 · 5 张</span>
+            </div>
+            <div class="jp-view jp-anim" style="--d:1">
+              <img src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
+              <i class="jp-scan"></i>
+              <span class="jp-corner tl"></span><span class="jp-corner tr"></span>
+              <span class="jp-corner bl"></span><span class="jp-corner br"></span>
+              <span class="jp-file">cucumber_01.jpg</span>
+            </div>
+            <div class="jp-upload-foot jp-anim" style="--d:2">
+              <div>
+                <b>拍一张照，剩下的交给模型</b>
+                <span>多张照片会先排成待检测清单</span>
+              </div>
+              <div class="jp-thumbs">
+                <img src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
+                <img src="{{ url_for('static', filename='img/produce/banana.webp') }}" alt="">
+                <img src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
+                <span>+2</span>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-      <div class="jpanel">
-        <div class="jp-card">
-          <img class="jp-cam" src="{{ url_for('static', filename='img/produce/cam_cucumber.webp') }}" alt="">
-          <p class="jp-cap">颜色越暖，模型越依赖那一块纹理</p>
-        </div>
-      </div>
-      <div class="jpanel">
-        <div class="jp-card">
-          <div class="jp-rows">
-            <div class="jp-rowline"><b>#170</b><span>黄瓜</span><span>新鲜</span><em class="ok sp">合格</em></div>
-            <div class="jp-rowline"><b>#169</b><span>苹果</span><span>新鲜</span><em class="ok sp">合格</em></div>
-            <div class="jp-rowline"><b>#168</b><span>番茄</span><span>变质</span><em class="bad sp">不合格</em></div>
+
+        <div class="jpanel" data-panel="1">
+          <div class="jp-card jp-model">
+            <div class="jp-top jp-anim" style="--d:0">
+              <span class="jp-step-tag">02 · 模型判断</span>
+              <span class="jp-state is-soft">ONNX · 4.98 ms</span>
+            </div>
+            <div class="jp-result-head jp-anim" style="--d:1">
+              <div class="jp-result-info">
+                <span class="jp-badge">黄瓜 · 新鲜</span>
+                <b>87.1<small>%</small></b>
+                <p>综合置信度 · 高于 60% 自动判定</p>
+              </div>
+              <div class="jp-result-thumb">
+                <img src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
+              </div>
+            </div>
+            <div class="jp-bars jp-anim" style="--d:2">
+              <div class="jp-barline">
+                <span>黄瓜 · 新鲜</span><b>87.1%</b>
+                <i><em style="width:87.1%"></em></i>
+              </div>
+              <div class="jp-barline">
+                <span>黄瓜 · 变质</span><b>9.2%</b>
+                <i><em style="width:9.2%"></em></i>
+              </div>
+              <div class="jp-barline">
+                <span>其他 10 类</span><b>3.7%</b>
+                <i><em style="width:3.7%"></em></i>
+              </div>
+            </div>
+            <p class="jp-footnote jp-anim" style="--d:3">
+              <span>低于 60% 的样本标为待复核</span>
+              <span>单张 CPU 推理 4.98 ms</span>
+            </p>
           </div>
-          <p class="jp-cap">写入台账，按批次随时查回来</p>
+        </div>
+
+        <div class="jpanel" data-panel="2">
+          <div class="jp-card jp-camcard">
+            <div class="jp-top jp-anim" style="--d:0">
+              <span class="jp-step-tag">03 · 热力图复核</span>
+              <span class="jp-state is-soft">Grad-CAM · 7 × 7</span>
+            </div>
+            <div class="jp-cam-wrap jp-anim" style="--d:1">
+              <figure class="jp-cam-fig">
+                <img class="jp-cam" src="{{ url_for('static', filename='img/produce/cam_cucumber.webp') }}" alt="">
+              </figure>
+              <div class="jp-cam-side">
+                <span class="jp-mini-label">模型关注区域</span>
+                <b>黄瓜中段纹理</b>
+                <p>颜色越暖，模型判断时越依赖那一块；滑杆能随时切回原图对照。</p>
+                <div class="jp-scale"><span>低</span><i></i><span>高</span></div>
+              </div>
+            </div>
+            <p class="jp-footnote jp-anim" style="--d:2">
+              <span>颜色越暖，模型越依赖那一块纹理</span>
+              <span>原图 / 热力图可对照</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="jpanel" data-panel="3">
+          <div class="jp-card jp-ledger">
+            <div class="jp-top jp-anim" style="--d:0">
+              <span class="jp-step-tag">04 · 写入台账</span>
+              <span class="jp-state"><i></i>已写入台账</span>
+            </div>
+            <div class="jp-ledger-sum jp-anim" style="--d:1">
+              <b>本批 5 张</b>
+              <span><i class="ok"></i>3 合格</span>
+              <span><i class="bad"></i>2 不合格</span>
+            </div>
+            <div class="jp-table jp-anim" style="--d:2">
+              <div class="jp-tr jp-th"><span>编号</span><span>食材</span><span>判断</span><span>置信度</span><span>状态</span></div>
+              <div class="jp-tr">
+                <b>#170</b>
+                <span class="jp-food"><img src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">黄瓜</span>
+                <span>新鲜</span><em>87.1%</em><span class="jp-pill ok">合格</span>
+              </div>
+              <div class="jp-tr">
+                <b>#169</b>
+                <span class="jp-food"><img src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">苹果</span>
+                <span>新鲜</span><em>92.4%</em><span class="jp-pill ok">合格</span>
+              </div>
+              <div class="jp-tr">
+                <b>#168</b>
+                <span class="jp-food"><img src="{{ url_for('static', filename='img/produce/tomato.webp') }}" alt="">番茄</span>
+                <span>变质</span><em>64.8%</em><span class="jp-pill bad">不合格</span>
+              </div>
+              <div class="jp-tr">
+                <b>#167</b>
+                <span class="jp-food"><img src="{{ url_for('static', filename='img/produce/potato.webp') }}" alt="">土豆</span>
+                <span>新鲜</span><em>90.3%</em><span class="jp-pill ok">合格</span>
+              </div>
+              <div class="jp-tr">
+                <b>#166</b>
+                <span class="jp-food"><img src="{{ url_for('static', filename='img/produce/banana.webp') }}" alt="">香蕉</span>
+                <span>变质</span><em>78.5%</em><span class="jp-pill bad">不合格</span>
+              </div>
+            </div>
+            <div class="jp-ledger-foot jp-anim" style="--d:3">
+              <span>按食材、状态、日期筛选</span>
+              <span>导出 CSV →</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
