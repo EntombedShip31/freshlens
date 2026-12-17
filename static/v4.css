@@ -1041,19 +1041,41 @@ html[data-theme="dark"] .dashboard-summary .chip:nth-child(3) .metric-icon{backg
         看板 3D 徽标与动效 / 单图检测全量样张跑马灯
    ============================================================ */
 
-/* —— 登录页：水果直接落在左侧渐变面板里，无边框、无提示 —— */
+/* —— 登录页：水果直接在左侧整个面板里落体、拖拽，无边框、无提示 —— */
+.v3-auth-left{padding-bottom:228px;touch-action:auto}
 .login-stage{
-  height:268px;margin-top:16px;border:0;border-radius:0;
-  background:none!important;box-shadow:none;overflow:hidden;
+  position:absolute;left:0;right:0;top:0;bottom:0;width:auto;height:auto;margin:0;
+  border:0;border-radius:0;background:none!important;box-shadow:none;
+  overflow:hidden;pointer-events:none;touch-action:auto;isolation:auto;z-index:2;
 }
 html[data-theme="dark"] .login-stage{background:none!important}
 .login-stage::after{display:none}
 .login-stage-hint{display:none!important}
+.login-stage img[data-fruit]{pointer-events:auto}
+/* 水果整体缩小一档，不再显得膨胀 */
+.login-stage .s-apple{width:82px;height:auto;bottom:auto}
+.login-stage .s-orange{width:72px;height:auto;bottom:auto}
+.login-stage .s-tomato{width:70px;height:auto;bottom:auto}
+.login-stage .s-potato{width:78px;height:auto;bottom:auto}
+.login-stage .s-cucumber{width:108px;height:auto;bottom:auto}
+.login-stage .s-banana{width:110px;height:auto;bottom:auto}
 @media(max-width:960px){
-  .login-stage{height:232px;margin-top:12px}
+  .v3-auth-left{padding-bottom:200px}
+  .login-stage .s-apple{width:72px;height:auto;bottom:auto}
+  .login-stage .s-orange{width:62px;height:auto;bottom:auto}
+  .login-stage .s-tomato{width:60px;height:auto;bottom:auto}
+  .login-stage .s-potato{width:68px;height:auto;bottom:auto}
+  .login-stage .s-cucumber{width:94px;height:auto;bottom:auto}
+  .login-stage .s-banana{width:96px;height:auto;bottom:auto}
 }
 @media(max-width:520px){
-  .login-stage{height:224px;border-radius:0}
+  .v3-auth-left{padding-bottom:196px}
+  .login-stage .s-apple{width:66px;height:auto;bottom:auto}
+  .login-stage .s-orange{width:56px;height:auto;bottom:auto}
+  .login-stage .s-tomato{width:54px;height:auto;bottom:auto}
+  .login-stage .s-potato{width:62px;height:auto;bottom:auto}
+  .login-stage .s-cucumber{width:86px;height:auto;bottom:auto}
+  .login-stage .s-banana{width:88px;height:auto;bottom:auto}
 }
 
 /* —— 页脚：多栏导航 + 站点二维码 —— */
@@ -1114,10 +1136,24 @@ html[data-theme="dark"] .login-stage{background:none!important}
   font-size:13.5px;color:rgba(226,240,232,.6);
 }
 .foot-bar-meta{flex:1;text-align:center;min-width:200px}
-.foot-bar-links{white-space:nowrap}
+.foot-bar-links{white-space:nowrap;display:inline-flex;align-items:center;gap:14px}
 .foot-bar-links a{color:rgba(226,240,232,.82);text-decoration:none}
 .foot-bar-links a:hover{color:#FFB020}
 .foot-bar-links i{margin:0 8px;font-style:normal;opacity:.45}
+/* GitHub Star 按钮：官方 Octocat 标志 + 星标 */
+.foot-bar-links a.foot-star{
+  display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;
+  border-radius:999px;background:#FFFFFF;color:#14171A;font-size:14.5px;font-weight:650;
+  letter-spacing:.01em;box-shadow:0 6px 16px rgba(0,0,0,.28);
+  transition:transform .2s ease,box-shadow .2s ease,background .2s ease,color .2s ease;
+}
+.foot-bar-links a.foot-star:hover{
+  color:#14171A;background:#FFF6DC;transform:translateY(-2px);
+  box-shadow:0 10px 24px rgba(255,176,32,.34);
+}
+.foot-star-gh{width:17px;height:17px;color:#14171A;flex:none}
+.foot-star-ico{width:14px;height:14px;color:#E8A200;flex:none;transition:transform .25s ease}
+.foot-bar-links a.foot-star:hover .foot-star-ico{transform:rotate(-18deg) scale(1.18)}
 @media(max-width:980px){
   .v3-foot-in{grid-template-columns:1fr 1fr;gap:30px 24px}
   .foot-brand{grid-column:1/-1}

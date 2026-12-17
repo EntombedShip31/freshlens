@@ -163,7 +163,7 @@
       function measure() {
         SW = stage.clientWidth;
         SH = stage.clientHeight;
-        floorY = SH - 4;
+        floorY = SH - (SW < 560 ? 18 : 24);
         bodies.forEach(function (b) {
           b.w = b.el.offsetWidth || 90;
           b.h = b.el.offsetHeight || 90;
@@ -200,7 +200,7 @@
       function seedBodies() {
         SW = stage.clientWidth || 560;
         SH = stage.clientHeight || 270;
-        floorY = SH - 4;
+        floorY = SH - (SW < 560 ? 18 : 24);
         var n = fruitEls.length;
         fruitEls.forEach(function (el, i) {
           var w = el.offsetWidth || 90, h = el.offsetHeight || 90;
@@ -209,7 +209,7 @@
           var b = {
             el: el,
             x: SW * (0.12 + frac * 0.76) + (Math.random() - 0.5) * SW * 0.06,
-            y: -h - 16 - i * Math.max(26, SH * 0.09) - Math.random() * 20,
+            y: -h - 16 - i * Math.min(52, Math.max(26, SH * 0.09)) - Math.random() * 20,
             vx: (Math.random() - 0.5) * 90,
             vy: 80 + Math.random() * 120,
             ang: (Math.random() - 0.5) * 60,
@@ -352,8 +352,8 @@
           if (pointerId !== e.pointerId || !b.dragging) return;
           e.preventDefault();
           var p = stagePoint(e);
-          b.x = Math.min(Math.max(p.x + offX, b.r * 0.4), Math.max(b.r * 0.4, SW - b.r * 0.4));
-          b.y = Math.min(Math.max(p.y + offY, -b.h * 0.5), floorY - b.r * 0.6);
+          b.x = Math.min(Math.max(p.x + offX, b.r * 0.7), Math.max(b.r * 0.7, SW - b.r * 0.7));
+          b.y = Math.min(Math.max(p.y + offY, b.h * 0.34), floorY - b.r * 0.6);
           var now = performance.now();
           b.samples.push({ t: now, x: p.x, y: p.y });
           while (b.samples.length > 6 && now - b.samples[0].t > 120) b.samples.shift();
