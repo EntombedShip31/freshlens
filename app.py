@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import gzip
 import hashlib
 import hmac
 import io
@@ -144,7 +145,7 @@ _INFER_RATE_TIMES: dict[str, list[float]] = {}
 
 # 静态资源指纹：文件改动后 URL 自动变化，浏览器可放心长缓存
 _ASSET_NAMES = ("style.css", "v4.css", "lab.css", "fix.css", "v4.js", "detect.js",
-                "auth.js", "lab.js", "echarts.min.js")
+                "auth.js", "lab.js", "base.js", "csrf.js", "theme-init.js", "echarts.min.js")
 ASSET_VERSION = str(max(
     [int((BASE / "static" / n).stat().st_mtime) for n in _ASSET_NAMES if (BASE / "static" / n).exists()] or [0]
 ))
@@ -256,6 +257,74 @@ def csrf_protect():
         if (not expected or not sent or len(sent) != len(expected)
                 or not hmac.compare_digest(expected, sent)):
             return _csrf_fail()
+
+
+# 响应压缩：HTML / JSON 与静态文本资源（CSS/JS/JSON/SVG）按需 gzip，压缩结果按版本缓存
+_GZIP_MIMES = {"application/json", "application/javascript", "text/javascript", "image/svg+xml"}
+_GZIP_STATIC_EXTS = (".css", ".js", ".json", ".svg")
+_GZIP_CACHE: dict[str, bytes] = {}
+_GZIP_LOCK = threading.Lock()
+_GZIP_MIN_BYTES = 600
+
+
+def _gzip_cached(key: str, raw: bytes) -> bytes:
+    with _GZIP_LOCK:
+        hit = _GZIP_CACHE.get(key)
+    if hit is not None:
+        return hit
+    comp = gzip.compress(raw, compresslevel=6)
+    with _GZIP_LOCK:
+        if len(_GZIP_CACHE) >= 24:
+            _GZIP_CACHE.clear()
+        _GZIP_CACHE[key] = comp
+    return comp
+
+
+@app.after_request
+def gzip_response(resp):
+    try:
+        if (request.method == "HEAD" or resp.status_code != 200
+                or resp.headers.get("Content-Encoding")
+                or "gzip" not in request.headers.get("Accept-Encoding", "").lower()):
+            return resp
+        ctype = (resp.mimetype or "").lower()
+        compressible = ctype.startswith("text/") or ctype in _GZIP_MIMES
+        if not compressible:
+            return resp
+        if resp.direct_passthrough:
+            # 静态文件走 send_file 直通，不能直接 get_data()；从 static 目录读原文件压缩并按 ETag 缓存
+            if not request.path.startswith("/static/") or not request.path.lower().endswith(_GZIP_STATIC_EXTS):
+                return resp
+            static_root = Path(app.static_folder).resolve()
+            fpath = (static_root / request.path[len("/static/"):]).resolve()
+            try:
+                fpath.relative_to(static_root)
+            except ValueError:
+                return resp
+            if not fpath.is_file():
+                return resp
+            raw = fpath.read_bytes()
+            if len(raw) < _GZIP_MIN_BYTES:
+                return resp
+            comp = _gzip_cached(request.path + "|" + resp.headers.get("ETag", ""), raw)
+            try:
+                resp.close()
+            except Exception:
+                pass
+            resp.direct_passthrough = False
+            resp.headers.pop("Accept-Ranges", None)
+        else:
+            raw = resp.get_data()
+            if len(raw) < _GZIP_MIN_BYTES:
+                return resp
+            comp = gzip.compress(raw, compresslevel=6)
+        resp.set_data(comp)
+        resp.headers["Content-Encoding"] = "gzip"
+        resp.headers["Content-Length"] = str(len(comp))
+        resp.vary.add("Accept-Encoding")
+    except Exception:
+        app.logger.exception("gzip 压缩失败，返回未压缩响应")
+    return resp
 
 
 @app.after_request

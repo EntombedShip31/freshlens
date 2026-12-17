@@ -148,13 +148,15 @@ python app.py
 
 已内置的安全机制：所有 POST/PUT/PATCH/DELETE 校验 CSRF 令牌（表单隐藏域 `_csrf` + fetch 自动附带 `X-CSRF-Token`）；上传只接受 JPEG/PNG/WebP 并按像素上限校验，统一重编码为 JPG（丢弃 EXIF）；`/media/` 只放行 `uploads/` 目录并做真实路径校验；响应带 `X-Content-Type-Options` / `X-Frame-Options` / `Referrer-Policy`；请求日志写入 `logs/app.log`（2 MB 轮转，保留 3 份）；403/404/413/500 均有友好错误页（`/api/` 返回 JSON）。
 
+性能方面：全站 HTML/JSON 与静态文本资源（CSS/JS/JSON/SVG）在客户端声明 `Accept-Encoding: gzip` 时自动 gzip 压缩（静态资源压缩结果按 ETag 缓存，实测看板 330 KB→20 KB、快测页 83 KB→11 KB）；静态资源 URL 带文件修改时间指纹并设置 7 天长缓存；ECharts 只在看板与模型页加载；公共脚本 `theme-init.js` / `csrf.js` / `base.js` 外置，可被浏览器缓存。
+
 ## 回归测试
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-22 条用例覆盖：`decision.decide` 阈值边界（0.39/0.40）、`filter_records` 组合筛选、CSRF 拦截与放行、上传格式校验与路径穿越、推理限流、台账分页与 CSV 导出、复核与撤销复核、看板缓存失效、ECharts 按需加载、安全响应头。
+24 条用例覆盖：`decision.decide` 阈值边界（0.39/0.40）、`filter_records` 组合筛选、CSRF 拦截与放行、上传格式校验与路径穿越、推理限流、台账分页与 CSV 导出、复核与撤销复核、看板缓存失效、ECharts 按需加载、安全响应头、gzip 压缩（HTML 与静态资源）、公共脚本外置。
 
 ## 模型实验室（可解释性可视化）
 
@@ -214,8 +216,8 @@ python dev\seed_demo.py --per-class 20 --reset
 ├── train_rand.py        # 背景随机化训练（彩色塑料背景 + 多果 + 霉斑）
 ├── predict.py           # 命令行单图推理
 ├── templates/           # login / register / upload / try / gallery / records / stats / model / batches / error / base
-├── static/              # style.css + v4.css + lab.css + fix.css、echarts.min.js（仅看板/模型页按需加载）
-├── tests/               # unittest 回归测试（22 条）
+├── static/              # style.css + v4.css + lab.css + fix.css、base.js/csrf.js/theme-init.js、echarts.min.js（仅看板/模型页按需加载）
+├── tests/               # unittest 回归测试（24 条）
 ├── sql/schema_mysql.sql # MySQL 8.0 建库建表 DDL
 ├── scripts/             # 实验流水线：build_dataset / resplit_by_group / export_onnx
 │                        #                  build_atlas / init_mysql / verify_mysql / 泄漏体检

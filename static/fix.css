@@ -87,3 +87,4 @@
 .bres-progress-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted, #6e6e73); }
 .bres-cancel { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; font-size: 13px; color: var(--muted, #6e6e73); text-decoration: underline; }
 .bres-cancel:hover { color: #D9432F; }
+.bres-tile.fail .bres-fail { max-width: 100%; padding: 0 8px; font-size: 11px; line-height: 1.35; word-break: keep-all; }

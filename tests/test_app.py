@@ -283,6 +283,38 @@ class PageTests(AppTestCase):
         self.assertEqual(r.status_code, 404)
         self.assertTrue(r.is_json)
 
+    def test_compression_gzip_html_and_static(self):
+        import gzip as _gzip
+        r = self.client.get("/records", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.headers.get("Content-Encoding"), "gzip")
+        self.assertIn(b"<!doctype html>", _gzip.decompress(r.data))
+        self.assertIn("Accept-Encoding", r.headers.get("Vary", ""))
+
+        raw = (m.BASE / "static" / "style.css").read_bytes()
+        rs = self.client.get("/static/style.css", headers={"Accept-Encoding": "gzip"})
+        try:
+            self.assertEqual(rs.status_code, 200)
+            self.assertEqual(rs.headers.get("Content-Encoding"), "gzip")
+            self.assertEqual(_gzip.decompress(rs.data), raw)
+        finally:
+            rs.close()
+
+        plain = self.client.get("/records")
+        self.assertIsNone(plain.headers.get("Content-Encoding"))
+
+    def test_base_scripts_externalized(self):
+        html = self.client.get("/records").data.decode("utf-8")
+        self.assertIn("base.js?v=", html)
+        self.assertIn("csrf.js?v=", html)
+        self.assertIn("theme-init.js?v=", html)
+        self.assertIn('name="export-url"', html)
+        rb = self.client.get("/static/base.js")
+        try:
+            self.assertEqual(rb.status_code, 200)
+        finally:
+            rb.close()
+
     def test_batches_page(self):
         self._make_batch()
         r = self.client.get("/batches")

@@ -147,7 +147,7 @@
       <article class="bento-card v4-tilt" data-tilt>
         <h3>它看的是哪里</h3>
         <p>Grad-CAM 把模型判断时最依赖的纹理区域涂成暖色，拖一下滑杆就能和原图对比。</p>
-        <div class="bento-art"><img src="{{ url_for('static', filename='img/produce/cam_cucumber.webp') }}" alt="Grad-CAM 热力图示例"></div>
+        <div class="bento-art"><img loading="lazy" decoding="async" src="{{ url_for('static', filename='img/produce/cam_cucumber.webp') }}" alt="Grad-CAM 热力图示例"></div>
       </article>
       <article class="bento-card v4-tilt" data-tilt>
         <h3>拿不准的，交给人工</h3>
@@ -240,7 +240,7 @@
               <span class="jp-state"><i></i>清单已确认 · 5 张</span>
             </div>
             <div class="jp-view jp-anim" style="--d:1">
-              <img src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
+              <img loading="lazy" decoding="async" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
               <i class="jp-scan"></i>
               <span class="jp-corner tl"></span><span class="jp-corner tr"></span>
               <span class="jp-corner bl"></span><span class="jp-corner br"></span>
@@ -252,9 +252,9 @@
                 <span>多张照片会先排成待检测清单</span>
               </div>
               <div class="jp-thumbs">
-                <img src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
-                <img src="{{ url_for('static', filename='img/produce/banana.webp') }}" alt="">
-                <img src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
+                <img loading="lazy" decoding="async" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
+                <img loading="lazy" decoding="async" src="{{ url_for('static', filename='img/produce/banana.webp') }}" alt="">
+                <img loading="lazy" decoding="async" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
                 <span>+2</span>
               </div>
             </div>
@@ -274,7 +274,7 @@
                 <p>综合置信度 · 高于 60% 自动判定</p>
               </div>
               <div class="jp-result-thumb">
-                <img src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
+                <img loading="lazy" decoding="async" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
               </div>
             </div>
             <div class="jp-bars jp-anim" style="--d:2">
@@ -306,7 +306,7 @@
             </div>
             <div class="jp-cam-wrap jp-anim" style="--d:1">
               <figure class="jp-cam-fig">
-                <img class="jp-cam" src="{{ url_for('static', filename='img/produce/cam_cucumber.webp') }}" alt="">
+                <img loading="lazy" decoding="async" class="jp-cam" src="{{ url_for('static', filename='img/produce/cam_cucumber.webp') }}" alt="">
               </figure>
               <div class="jp-cam-side">
                 <span class="jp-mini-label">模型关注区域</span>
@@ -337,27 +337,27 @@
               <div class="jp-tr jp-th"><span>编号</span><span>食材</span><span>判断</span><span>置信度</span><span>状态</span></div>
               <div class="jp-tr">
                 <b>#170</b>
-                <span class="jp-food"><img src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">黄瓜</span>
+                <span class="jp-food"><img loading="lazy" decoding="async" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">黄瓜</span>
                 <span>新鲜</span><em>87.1%</em><span class="jp-pill ok">合格</span>
               </div>
               <div class="jp-tr">
                 <b>#169</b>
-                <span class="jp-food"><img src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">苹果</span>
+                <span class="jp-food"><img loading="lazy" decoding="async" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">苹果</span>
                 <span>新鲜</span><em>92.4%</em><span class="jp-pill ok">合格</span>
               </div>
               <div class="jp-tr">
                 <b>#168</b>
-                <span class="jp-food"><img src="{{ url_for('static', filename='img/produce/tomato.webp') }}" alt="">番茄</span>
+                <span class="jp-food"><img loading="lazy" decoding="async" src="{{ url_for('static', filename='img/produce/tomato.webp') }}" alt="">番茄</span>
                 <span>变质</span><em>64.8%</em><span class="jp-pill bad">不合格</span>
               </div>
               <div class="jp-tr">
                 <b>#167</b>
-                <span class="jp-food"><img src="{{ url_for('static', filename='img/produce/potato.webp') }}" alt="">土豆</span>
+                <span class="jp-food"><img loading="lazy" decoding="async" src="{{ url_for('static', filename='img/produce/potato.webp') }}" alt="">土豆</span>
                 <span>新鲜</span><em>90.3%</em><span class="jp-pill ok">合格</span>
               </div>
               <div class="jp-tr">
                 <b>#166</b>
-                <span class="jp-food"><img src="{{ url_for('static', filename='img/produce/banana.webp') }}" alt="">香蕉</span>
+                <span class="jp-food"><img loading="lazy" decoding="async" src="{{ url_for('static', filename='img/produce/banana.webp') }}" alt="">香蕉</span>
                 <span>变质</span><em>78.5%</em><span class="jp-pill bad">不合格</span>
               </div>
             </div>
@@ -437,7 +437,7 @@
     if (n) {
       stageGrid.innerHTML = staged.map((it, i) =>
         '<div class="stage-item">' +
-          '<img src="' + it.url + '" alt="">' +
+          '<img loading="lazy" decoding="async" src="' + it.url + '" alt="">' +
           '<span class="stage-idx">' + (i + 1) + '</span>' +
           '<button type="button" class="stage-del" data-i="' + i + '" aria-label="移除第 ' + (i + 1) + ' 张">×</button>' +
           '<span class="stage-name" title="' + esc(it.name) + '">' + esc(shortName(it.name)) + '</span>' +
@@ -553,11 +553,13 @@
         '<div class="bres-grid">' +
           items.map(function (it, i) {
             if (!it.ok) {
-              return '<div class="bres-tile fail" data-i="' + i + '"><span class="bres-fail">第 ' + (i + 1) + ' 张<br>无法识别</span><span class="bres-name">' + esc(shortName(it.name)) + '</span></div>';
+              const why = it.error || '无法识别';
+              const shortWhy = why.length > 12 ? why.slice(0, 12) + '…' : why;
+              return '<div class="bres-tile fail" data-i="' + i + '" title="' + esc(why) + '"><span class="bres-fail">第 ' + (i + 1) + ' 张<br>' + esc(shortWhy) + '</span><span class="bres-name">' + esc(shortName(it.name)) + '</span></div>';
             }
             const tone = statusTone(it.status);
             return '<button type="button" class="bres-tile ' + tone + (i === 0 ? ' active' : '') + '" data-i="' + i + '">' +
-              '<img src="' + esc(it.image_url) + '" alt="">' +
+              '<img loading="lazy" decoding="async" src="' + esc(it.image_url) + '" alt="">' +
               '<span class="bres-tag ' + tone + '">' + esc(SH.foodCn(it.food) + ' · ' + SH.stateCn(it.state)) + '</span>' +
               '<span class="bres-conf">' + (it.confidence * 100).toFixed(1) + '%</span>' +
             '</button>';
