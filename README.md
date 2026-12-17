@@ -128,8 +128,15 @@ python app.py
 | 看板 | `/stats` | ECharts：14 天趋势、状态分布、食材/供应商不合格率 |
 | 导出 | `/records.csv` | 带 BOM 的 CSV，Excel 直接打开不乱码 |
 | 接口 | `/api/predict`、`/api/stats` | 前后端解耦，答辩演示可单独调 |
+| 可解释性 | `/api/cam`、`/api/occlusion`、`/api/cam_compare` | 换类别看热力图、7×7 遮挡敏感度、多种归因方法对比 |
 
 判定规则：置信度 < 0.6 → **待复核**；否则按 `*_rotten` → 不合格、`*_fresh` → 合格。
+
+## 模型实验室（可解释性可视化）
+
+- **单图检测结果卡**：三视图 TTA 投票（原图 / 水平翻转 / 放大裁切）、鲜腐拔河条 + 全部 12 类概率、换类别看 Grad-CAM、红=变质证据 / 绿=新鲜证据的双色热力图、最后一层 16 通道特征图画廊、测试集相似样本 Top4、7×7 网格遮挡敏感度图、归因方法对比（ONNX 轻量模式 2 种；本地 PyTorch 模式 4 种：Grad-CAM / Grad-CAM++ / EigenCAM / ScoreCAM）。
+- **模型页 `/model` 底部**：12×12 混淆矩阵、加载预训练 vs 从零训练的 6 轮训练回放、446 张测试图的 576 维特征 t-SNE 地图（可按真实类别或预测对错着色，点击查看样张）。
+- 离线数据与特征库由 `python scripts\build_atlas.py` 生成：`static/data/atlas.json`、`static/data/eval.json`、`models/atlas_bank.npz`。
 
 **上线前务必改掉默认演示口令**：三个账号口令统一为 123456，仅限本地演示；再用 `SECRET_KEY` 环境变量替换代码里的默认签名密钥。
 
@@ -180,6 +187,7 @@ python dev\seed_demo.py --per-class 20 --reset
 ├── decision.py          # 鲜腐两级判定（组概率门控）
 ├── inference.py         # 推理引擎（PyTorch + Grad-CAM，本地）
 ├── inference_onnx.py    # 推理引擎（ONNX Runtime + 解析式 Grad-CAM，服务器）
+├── explain_utils.py     # 可解释性渲染（双色热力图 / 特征画廊 / 遮挡图 / EigenCAM）
 ├── train.py             # 迁移学习训练（基础增强）
 ├── train_rand.py        # 背景随机化训练（彩色塑料背景 + 多果 + 霉斑）
 ├── predict.py           # 命令行单图推理
@@ -187,7 +195,7 @@ python dev\seed_demo.py --per-class 20 --reset
 ├── static/              # style.css + echarts.min.js（本地，离线可用）
 ├── sql/schema_mysql.sql # MySQL 8.0 建库建表 DDL
 ├── scripts/             # 实验流水线：build_dataset / resplit_by_group / export_onnx
-│                        #                  init_mysql / verify_mysql / 泄漏体检
+│                        #                  build_atlas / init_mysql / verify_mysql / 泄漏体检
 ├── dev/                 # 与实验无关的辅助脚本：文档/PPT/图表生成、灌演示数据、冒烟测试
 ├── docs/
 │   ├── 食安慧眼-课程设计报告.docx

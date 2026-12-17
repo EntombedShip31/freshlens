@@ -39,6 +39,8 @@ def decide(classes, probs, gate: float | None = None):
         "state": state,
         "confidence": float(conf),
         "p_rot": float(p_rot),
+        "p_fresh": float(p_fresh),
         "index": idx,
         "probs": [{"class": c, "p": float(p)} for c, p in ranking[:5]],
+        "all_probs": [{"class": c, "p": float(p)} for c, p in zip(classes, probs)],
     }

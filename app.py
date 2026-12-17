@@ -25,6 +25,7 @@ from urllib.parse import urlsplit
 from flask import (Flask, abort, flash, jsonify, redirect, render_template,
                    request, send_file, session, url_for)
 from flask_sqlalchemy import SQLAlchemy
+import numpy as np
 from PIL import Image
 from sqlalchemy import case, func
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -32,6 +33,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 BASE = Path(__file__).resolve().parent
 UPLOAD_DIR = BASE / "uploads"
 CAM_DIR = UPLOAD_DIR / "cam"
+ATLAS_BANK = BASE / "models" / "atlas_bank.npz"
 GALLERY_DIR = BASE / "static" / "gallery"
 UPLOAD_DIR.mkdir(exist_ok=True)
 CAM_DIR.mkdir(exist_ok=True)
@@ -520,6 +522,100 @@ def review(rid: int):
     return redirect(request.referrer or url_for("records_page"))
 
 
+# ---------------------------------------------------------------- 可解释性扩展
+_ATLAS = None
+
+
+def _atlas_bank():
+    """加载测试集特征向量库（models/atlas_bank.npz），没有就返回空。"""
+    global _ATLAS
+    if _ATLAS is None:
+        try:
+            z = np.load(ATLAS_BANK, allow_pickle=False)
+            _ATLAS = (z["emb"].astype(np.float32), [str(x) for x in z["rel"].tolist()])
+        except Exception:
+            _ATLAS = (None, [])
+    return _ATLAS
+
+
+def _neighbors(engine, img: Image.Image, k: int = 4) -> list[dict]:
+    """用 576 维 GAP 特征在测试集里找最相似的 k 张图（余弦相似度）。"""
+    emb, rels = _atlas_bank()
+    if emb is None or not rels:
+        return []
+    q = engine.embedding(img)
+    sims = emb @ q
+    order = np.argsort(-sims)[:k]
+    out = []
+    for i in order:
+        rel = rels[int(i)]
+        cls = rel.split("/")[1] if "/" in rel else ""
+        food, _, state = cls.rpartition("_")
+        out.append({"rel": rel, "url": url_for("static", filename=rel), "cls": cls,
+                    "food": food, "state": state, "sim": round(float(sims[int(i)]), 4)})
+    return out
+
+
+def _visual_extras(img: Image.Image, result: dict, name: str) -> dict:
+    """在基础检测结果上追加可解释性可视化；任何一项失败都不影响主流程。"""
+    extras: dict = {
+        "classes": list(getattr(ENGINE, "classes", [])),
+        "p_fresh": round(float(result.get("p_fresh", 1.0 - result.get("p_rot", 0.0))), 4),
+        "all_probs": [{"class": it["class"], "p": round(float(it["p"]), 5)}
+                      for it in result.get("all_probs", [])],
+        "views": result.get("views", []),
+        "cam_meta": {"target": result["label"], "index": result.get("index")},
+    }
+    try:
+        dual = ENGINE.dual_cam_overlay(img, CAM_DIR / f"{name}_dual.png")
+        extras["cam_dual"] = {
+            "url": url_for("media", filename=f"uploads/cam/{Path(dual['path']).name}"),
+            "rot": dual["rot"], "fresh": dual["fresh"],
+        }
+    except Exception:
+        app.logger.exception("双色热力图生成失败")
+    try:
+        fg = ENGINE.feature_gallery(img, CAM_DIR / f"{name}_gallery.png", k=16)
+        extras["feature_gallery"] = {
+            "url": url_for("media", filename=f"uploads/cam/{Path(fg['path']).name}"),
+            "channels": fg["channels"], "total": fg["total"],
+        }
+    except Exception:
+        app.logger.exception("特征图画廊生成失败")
+    try:
+        extras["neighbors"] = _neighbors(ENGINE, img)
+    except Exception:
+        app.logger.exception("相似样本查询失败")
+    return extras
+
+
+def _load_uploaded_image(image_url: str) -> Image.Image | None:
+    """只允许读取 uploads/ 目录下已保存的图片（image_url 来自 /media/ 或相对路径）。"""
+    if not image_url or not isinstance(image_url, str):
+        return None
+    rel = image_url.split("?", 1)[0]
+    for pre in ("/media/", "media/"):
+        if rel.startswith(pre):
+            rel = rel[len(pre):]
+    rel = rel.lstrip("/")
+    if not rel.startswith("uploads/"):
+        return None
+    p = (BASE / rel).resolve()
+    uploads = UPLOAD_DIR.resolve()
+    try:
+        p.relative_to(uploads)
+    except ValueError:
+        return None
+    if not p.is_file():
+        return None
+    try:
+        img = Image.open(p)
+        img.load()
+        return img
+    except Exception:
+        return None
+
+
 # ---------------------------------------------------------------- 接口
 def _store_and_predict(batch: Batch, img: Image.Image) -> dict:
     """保存原图、推理、生成 Grad-CAM，并写入一条检测记录。"""
@@ -545,6 +641,8 @@ def _store_and_predict(batch: Batch, img: Image.Image) -> dict:
     db.session.add(rec)
     db.session.commit()
 
+    extras = _visual_extras(img, result, name)
+
     return {
         "record_id": rec.id,
         "label": result["label"],
@@ -556,6 +654,7 @@ def _store_and_predict(batch: Batch, img: Image.Image) -> dict:
         "probs": result["probs"],
         "image_url": url_for("media", filename=rel),
         "cam_url": url_for("media", filename=cam_rel) if cam_rel else None,
+        **extras,
     }
 
 
@@ -673,6 +772,8 @@ def api_try():
     except Exception:
         pass
 
+    extras = _visual_extras(img, result, name)
+
     return jsonify({
         "ok": True,
         "label": result["label"],
@@ -684,7 +785,98 @@ def api_try():
         "probs": result["probs"],
         "image_url": url_for("media", filename=rel),
         "cam_url": url_for("media", filename=cam_rel) if cam_rel else None,
+        **extras,
     })
+
+
+@app.route("/api/cam", methods=["POST"])
+@login_required
+def api_cam():
+    """按指定类别重算 Grad-CAM：回答「如果按 X 类看，模型在看哪」。"""
+    if ENGINE is None:
+        return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
+    payload = request.get_json(silent=True) or request.form
+    image_url = payload.get("image_url") or ""
+    try:
+        cls_idx = int(payload.get("class_index", -1))
+    except (TypeError, ValueError):
+        cls_idx = -1
+    classes = list(getattr(ENGINE, "classes", []))
+    if cls_idx < 0 or cls_idx >= len(classes):
+        return jsonify({"ok": False, "error": "class_index 超出范围"}), 400
+    img = _load_uploaded_image(image_url)
+    if img is None:
+        return jsonify({"ok": False, "error": "图片不存在或路径不合法"}), 400
+    stem = Path(image_url.split("?", 1)[0]).stem
+    try:
+        cam_abs = ENGINE.cam_overlay(img, CAM_DIR / f"{stem}_cls{cls_idx}.png", cls_idx)
+    except Exception as exc:
+        app.logger.exception("指定类别热力图失败")
+        return jsonify({"ok": False, "error": f"热力图生成失败：{exc}"}), 500
+    return jsonify({"ok": True, "url": url_for("media", filename=f"uploads/cam/{cam_abs.name}"),
+                    "class": classes[cls_idx], "index": cls_idx})
+
+
+@app.route("/api/occlusion", methods=["POST"])
+@login_required
+def api_occlusion():
+    """遮挡敏感度：7×7 网格逐块遮灰，看模型对原判定的置信度掉多少。"""
+    if ENGINE is None:
+        return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
+    payload = request.get_json(silent=True) or request.form
+    image_url = payload.get("image_url") or ""
+    img = _load_uploaded_image(image_url)
+    if img is None:
+        return jsonify({"ok": False, "error": "图片不存在或路径不合法"}), 400
+    stem = Path(image_url.split("?", 1)[0]).stem
+    try:
+        res = ENGINE.occlusion_map(img, CAM_DIR / f"{stem}_occl.png", grid=7)
+    except Exception as exc:
+        app.logger.exception("遮挡敏感度计算失败")
+        return jsonify({"ok": False, "error": f"遮挡敏感度计算失败：{exc}"}), 500
+    return jsonify({
+        "ok": True,
+        "url": url_for("media", filename=f"uploads/cam/{Path(res['path']).name}"),
+        "grid": res["grid"], "drops": res["drops"], "base_conf": res["base_conf"],
+        "max_drop": res["max_drop"], "state": res["state"],
+    })
+
+
+@app.route("/api/cam_compare", methods=["POST"])
+@login_required
+def api_cam_compare():
+    """归因方法对比：本地 PyTorch 出 4 种，线上 ONNX 轻量模式出 2 种。"""
+    if ENGINE is None:
+        return jsonify({"ok": False, "error": ENGINE_ERROR or "模型未加载"}), 503
+    payload = request.get_json(silent=True) or request.form
+    image_url = payload.get("image_url") or ""
+    img = _load_uploaded_image(image_url)
+    if img is None:
+        return jsonify({"ok": False, "error": "图片不存在或路径不合法"}), 400
+    try:
+        cls_idx = int(payload.get("class_index", -1))
+    except (TypeError, ValueError):
+        cls_idx = -1
+    classes = list(getattr(ENGINE, "classes", []))
+    target = cls_idx if 0 <= cls_idx < len(classes) else None
+    stem = Path(image_url.split("?", 1)[0]).stem
+    try:
+        panels = ENGINE.cam_compare(img, CAM_DIR / f"{stem}_cmp", target_index=target)
+    except Exception as exc:
+        app.logger.exception("归因方法对比失败")
+        return jsonify({"ok": False, "error": f"归因对比失败：{exc}"}), 500
+    out = []
+    for p in panels:
+        item = {"key": p["key"], "name": p["name"]}
+        if "path" in p:
+            item["url"] = url_for("media", filename=f"uploads/cam/{Path(p['path']).name}")
+        if "error" in p:
+            item["error"] = p["error"]
+        out.append(item)
+    mode = "torch" if ENGINE.__class__.__name__ == "FreshnessEngine" else "onnx"
+    return jsonify({"ok": True, "panels": out, "mode": mode, "complete": mode == "torch",
+                    "note": "" if mode == "torch" else "线上轻量模式提供 Grad-CAM 与 EigenCAM；"
+                            "Grad-CAM++、ScoreCAM 需在本地 PyTorch 模式下查看。"})
 
 
 @app.route("/media/<path:filename>")

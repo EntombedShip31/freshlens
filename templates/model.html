@@ -90,6 +90,47 @@
       </div>
     </div>
   </section>
+
+  <section class="v3-sec" id="model-lab" style="padding-top:24px">
+    <div class="v3-sec-head">
+      <div>
+        <h2>把模型拆开看</h2>
+        <p>测试集 446 张图的混淆矩阵、6 轮训练回放，以及 576 维特征降维后的分布地图。</p>
+      </div>
+    </div>
+
+    <div class="v3-card" data-reveal style="padding:24px 24px 18px">
+      <div class="lab-chart-head">
+        <h3>混淆矩阵：它把谁认成了谁</h3>
+        <div class="lab-confbar" id="labCmMeta"></div>
+      </div>
+      <div id="labCm" class="lab-chart tall" style="height:520px"></div>
+      <p class="lab-note" style="margin-top:4px">横轴为模型预测，纵轴为真实标注；颜色越深表示样本越多，对角线之外就是错例。</p>
+    </div>
+
+    <div class="v3-card" data-reveal style="padding:24px 24px 18px;margin-top:20px">
+      <div class="lab-chart-head">
+        <h3>训练回放：加载预训练 vs 从零训练</h3>
+        <button type="button" class="lab-btn lab-play" id="labHistPlay">▶ 回放 6 轮训练</button>
+      </div>
+      <div class="lab-confbar"><span id="labHistCap">验证集准确率：加载预训练 83.63% → 94.62%，从零训练停在 30% 上下。</span></div>
+      <div id="labHist" class="lab-chart"></div>
+      <p class="lab-note" style="margin-top:4px">相同网络、相同数据、相同 6 轮：只改是否加载 ImageNet 预训练权重。</p>
+    </div>
+
+    <div class="v3-card" data-reveal style="padding:24px 24px 18px;margin-top:20px">
+      <div class="lab-chart-head">
+        <h3>特征地图：446 张测试图在模型眼里长什么样</h3>
+        <div class="lab-toggle-row" role="tablist" aria-label="特征地图着色方式">
+          <button type="button" class="lab-toggle on" data-atlas-mode="true">按真实类别</button>
+          <button type="button" class="lab-toggle" data-atlas-mode="pred">看预测对错</button>
+        </div>
+      </div>
+      <div id="labAtlas" class="lab-chart tall"></div>
+      <div class="lab-atlas-side" id="labAtlasSide"><span class="lab-atlas-empty">点击地图上的任意圆点，查看这张测试图的缩略图、真实标注和模型预测。</span></div>
+      <p class="lab-note">用最后一层池化后的 576 维特征做 t-SNE 降到二维；同类聚成一团，说明模型确实学到了品类与新鲜度相关的纹理，而不是背图片。</p>
+    </div>
+  </section>
 </div>
 
 <div class="v3-dark" style="margin-top:80px">
@@ -174,6 +215,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='lab.js') }}"></script>
 <script>
 (function () {
   var fills = document.querySelectorAll('.v3-meter .fill');

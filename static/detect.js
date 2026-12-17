@@ -18,6 +18,23 @@
     return STATE[state] || state;
   };
 
+  function clsLabel(cls) {
+    cls = cls || '';
+    var food = cls.split('_')[0];
+    var st = cls.slice(-6) === 'rotten' ? '变质' : '新鲜';
+    return SH.foodCn(food) + ' · ' + st;
+  }
+
+  function cmpHtml(baseUrl, topUrl, alt) {
+    return '<div class="cmp4" style="--cut:50%">' +
+      '<img class="cmp4-base" src="' + esc(baseUrl) + '" alt="检测原图">' +
+      '<div class="cmp4-top"><img src="' + esc(topUrl) + '" alt="' + esc(alt || '热力图') + '"></div>' +
+      '<i class="cmp4-line"></i>' +
+      '<span class="cmp4-tag left">原图</span><span class="cmp4-tag right">' + esc(alt || '热力图') + '</span>' +
+      '<input type="range" min="0" max="100" value="50" aria-label="拖动对比原图与模型输出">' +
+      '</div>';
+  }
+
   /* 把 /api/try 的返回渲染成一张结果卡 */
   SH.renderResult = function (box, data, opts) {
     opts = opts || {};
@@ -25,17 +42,54 @@
     var st = SH.stateCn(data.state);
     var pct = Math.max(0, Math.min(100, data.confidence * 100));
     var tone = data.status === '不合格' ? 'bad' : data.status === '待复核' ? 'warn' : 'ok';
+    var pRot = typeof data.p_rot === 'number' ? data.p_rot : 0;
+    var pFresh = typeof data.p_fresh === 'number' ? data.p_fresh : Math.max(0, 1 - pRot);
 
-    var probs = (data.probs || []).slice().sort(function (a, b) { return b.p - a.p; }).slice(0, 6);
-    var bars = probs.map(function (it) {
+    /* ---------------- 概率条：有 all_probs 展示全部 12 类 */
+    var all = data.all_probs && data.all_probs.length ? data.all_probs.slice() : (data.probs || []).slice();
+    all.sort(function (a, b) { return b.p - a.p; });
+    if (!data.all_probs) all = all.slice(0, 6);
+    var bars = all.map(function (it, i) {
       var cls = it.class || '';
-      var f = SH.foodCn(cls.split('_')[0]);
-      var s = cls.slice(-6) === 'rotten' ? '变质' : '新鲜';
       var t = cls.slice(-6) === 'rotten' ? 'bad' : 'ok';
-      return '<div class="bar4 ' + t + '"><span>' + esc(f + ' · ' + s) + '</span>' +
-        '<div class="track"><i style="width:' + (it.p * 100).toFixed(1) + '%"></i></div>' +
+      var pred = cls === data.label ? ' is-pred' : '';
+      var more = i >= 6 ? ' lab-more' : '';
+      return '<div class="bar4 ' + t + pred + more + '"><span>' + esc(clsLabel(cls)) + '</span>' +
+        '<div class="track"><i style="width:' + (it.p * 100).toFixed(2) + '%"></i></div>' +
         '<b>' + (it.p * 100).toFixed(1) + '%</b></div>';
     }).join('');
+    var probHead = data.all_probs && data.all_probs.length > 6
+      ? '<button type="button" class="lab-expand" data-role="expand-bars">展开全部 12 类 ↓</button>' : '';
+
+    /* ---------------- 三视图 TTA 投票 */
+    var viewsHtml = '';
+    if (data.views && data.views.length) {
+      var cards = data.views.map(function (v) {
+        var bad = v.state === 'rotten';
+        var vp = Math.max(0, Math.min(100, (v.p_rot || 0) * 100));
+        return '<div class="lab-view">' +
+          '<div class="lab-view-top"><span>' + esc(v.name) + '</span><em class="' + (bad ? 'bad' : 'ok') + '">' + (bad ? '变质' : '新鲜') + '</em></div>' +
+          '<div class="lab-view-state">' + esc(clsLabel(v.label)) + '</div>' +
+          '<div class="lab-view-bar"><i style="width:' + vp.toFixed(1) + '%"></i></div>' +
+          '<div class="lab-view-p">变质概率 ' + vp.toFixed(1) + '%</div>' +
+          '</div>';
+      }).join('');
+      viewsHtml = '<div class="lab-sec">' +
+        '<div class="lab-sec-head"><b>三视图 TTA 投票</b><span>原图 · 水平翻转 · 放大裁切</span></div>' +
+        '<div class="lab-views">' + cards + '</div>' +
+        '<div class="lab-views-sum"><span class="lab-arrow"></span><span>三视图取平均 → 最终变质概率 <b>' + (pRot * 100).toFixed(1) + '%</b></span></div>' +
+        '</div>';
+    }
+
+    /* ---------------- 鲜腐拔河条 */
+    var tugHtml = '<div class="lab-tug-wrap">' +
+      '<div class="lab-tug" title="左绿=新鲜组概率，右红=变质组概率；中间是 p_rot=0.40 的判定线">' +
+        '<div class="lab-tug-fresh" style="width:' + (pFresh * 100).toFixed(2) + '%">' + (pFresh >= 0.18 ? '新鲜 ' + (pFresh * 100).toFixed(1) + '%' : '') + '</div>' +
+        '<div class="lab-tug-rot" style="width:' + (pRot * 100).toFixed(2) + '%">' + (pRot >= 0.18 ? (pRot * 100).toFixed(1) + '% 变质' : '') + '</div>' +
+        '<i class="lab-tug-mark"></i>' +
+      '</div>' +
+      '<div class="lab-tug-legend"><span>新鲜组 <b>' + (pFresh * 100).toFixed(1) + '%</b></span><span>变质组 <b>' + (pRot * 100).toFixed(1) + '%</b></span></div>' +
+      '</div>';
 
     var truth = '';
     if (opts.truth) {
@@ -46,15 +100,72 @@
     }
 
     var cam = data.cam_url
-      ? '<div class="cmp4" style="--cut:50%">' +
-          '<img class="cmp4-base" src="' + esc(data.image_url) + '" alt="检测原图">' +
-          '<div class="cmp4-top"><img src="' + esc(data.cam_url) + '" alt="Grad-CAM 热力图"></div>' +
-          '<i class="cmp4-line"></i>' +
-          '<span class="cmp4-tag left">原图</span><span class="cmp4-tag right">热力图</span>' +
-          '<input type="range" min="0" max="100" value="50" aria-label="拖动对比原图与热力图">' +
-        '</div>' +
+      ? cmpHtml(data.image_url, data.cam_url, '热力图') +
         '<p class="cmp4-hint">左右拖动滑杆，对比原图和模型关注的位置</p>'
       : '<div class="cmp4 single"><img src="' + esc(data.image_url) + '" alt="检测原图"></div>';
+
+    /* ---------------- 换类别看热力图 */
+    var camTools = '';
+    if (data.cam_url && data.classes && data.classes.length) {
+      var cur = data.cam_meta && typeof data.cam_meta.index === 'number' ? data.cam_meta.index : data.index;
+      var optsHtml = data.classes.map(function (c, i) {
+        return '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + esc(clsLabel(c)) + '</option>';
+      }).join('');
+      camTools = '<div class="lab-cam-tools"><label for="labCamSel">换一个类别看热力图</label>' +
+        '<select class="lab-select" id="labCamSel" data-role="cam-class">' + optsHtml + '</select>' +
+        '<span data-role="cam-class-note"></span></div>';
+    }
+
+    /* ---------------- 双色证据图 */
+    var dualHtml = '';
+    if (data.cam_dual && data.cam_dual.url) {
+      dualHtml = '<div class="res4-label"><b>鲜腐双色证据图</b><span>红 = 变质证据 · 绿 = 新鲜证据</span></div>' +
+        cmpHtml(data.image_url, data.cam_dual.url, '双色热力图') +
+        '<div class="lab-dual-legend">' +
+          '<span><i class="lab-dot rot"></i>支持变质：' + esc(clsLabel(data.cam_dual.rot)) + '</span>' +
+          '<span><i class="lab-dot fresh"></i>支持新鲜：' + esc(clsLabel(data.cam_dual.fresh)) + '</span>' +
+        '</div>' +
+        '<p class="cmp4-hint">红绿越亮，说明该区域越是模型判断「变质 / 新鲜」的依据</p>';
+    }
+
+    /* ---------------- 特征通道画廊 */
+    var galleryHtml = '';
+    if (data.feature_gallery && data.feature_gallery.url) {
+      var g = data.feature_gallery;
+      galleryHtml = '<div class="res4-label"><b>最后一层特征图</b><span>576 个通道里的 ' + ((g.channels || []).length || 16) + ' 个</span></div>' +
+        '<div class="lab-gallery-wrap">' +
+          '<img class="lab-gallery-img" src="' + esc(g.url) + '" alt="最后一层卷积特征通道画廊" loading="lazy">' +
+          '<div class="lab-gallery-copy">模型最后一层卷积输出 <b>' + esc(g.total || 576) + ' × 7 × 7</b> 的特征图，每个小格是一个通道对画面的响应。这里按空间方差挑出激活最有纹理特征的 16 个通道：同一张图，不同通道各自“盯着”颜色、边缘、霉斑等不同线索。</div>' +
+        '</div>';
+    }
+
+    /* ---------------- 相似样本 */
+    var nearHtml = '';
+    if (data.neighbors && data.neighbors.length) {
+      var cards2 = data.neighbors.map(function (n) {
+        return '<figure class="lab-neighbor">' +
+          '<img src="' + esc(n.url) + '" alt="相似样本" loading="lazy">' +
+          '<figcaption><b>相似度 ' + ((n.sim || 0) * 100).toFixed(1) + '%</b>' + esc(clsLabel(n.cls)) + '</figcaption>' +
+          '</figure>';
+      }).join('');
+      nearHtml = '<div class="res4-label"><b>相似样本</b><span>测试集 446 张里特征最像的 ' + data.neighbors.length + ' 张</span></div>' +
+        '<div class="lab-neighbors">' + cards2 + '</div>';
+    }
+
+    /* ---------------- 深挖工具：遮挡敏感度 / 归因对比 */
+    var toolsHtml = '';
+    if (data.cam_url) {
+      toolsHtml = '<div class="lab-sec">' +
+        '<div class="lab-sec-head"><b>再往深看</b><span>按需计算</span></div>' +
+        '<div class="lab-btn-row">' +
+          '<button type="button" class="lab-btn primary" data-act="occl">遮挡敏感度测试</button>' +
+          '<button type="button" class="lab-btn" data-act="cmp">对比多种归因方法</button>' +
+        '</div>' +
+        '<p class="lab-note">遮挡测试把画面分成 7×7 网格，逐格遮住看模型置信度掉多少——和热力图互相印证；归因对比用不同方法解释同一张图。</p>' +
+        '<div class="lab-out" data-role="occl-out"></div>' +
+        '<div class="lab-out" data-role="cmp-out"></div>' +
+        '</div>';
+    }
 
     box.innerHTML =
       '<div class="res4">' +
@@ -67,14 +178,20 @@
           '</div>' +
         '</div>' +
         truth +
-        '<div class="res4-label"><b>类别概率</b><span>前 6 项</span></div>' +
-        '<div class="bars4">' + bars + '</div>' +
+        viewsHtml +
+        '<div class="res4-label"><b>鲜腐拔河 · 类别概率</b><span>p_rot = ' + pRot.toFixed(2) + '</span></div>' +
+        tugHtml +
+        '<div class="bars4 lab-allbars">' + bars + '</div>' + probHead +
         '<div class="res4-label"><b>模型关注区域</b><span>Grad-CAM</span></div>' +
-        cam +
+        cam + camTools +
+        dualHtml +
+        galleryHtml +
+        nearHtml +
+        toolsHtml +
         (opts.note ? '<p class="res4-note">' + esc(opts.note) + '</p>' : '') +
       '</div>';
 
-    // 置信度圆环：从 0 扫到目标值
+    /* ---------------- 置信度圆环动画 */
     var fg = box.querySelector('.ring4 .r-fg');
     if (fg) {
       var L = 2 * Math.PI * 26; // 163.36
@@ -88,14 +205,102 @@
       });
     }
 
-    // 原图 / 热力图对比滑杆
-    var cmp = box.querySelector('.cmp4');
-    if (cmp && cmp.querySelector('input')) {
+    /* ---------------- 原图 / 热力图对比滑杆 */
+    Array.prototype.forEach.call(box.querySelectorAll('.cmp4'), function (cmp) {
       var inp = cmp.querySelector('input');
+      if (!inp) return;
       var set = function () { cmp.style.setProperty('--cut', inp.value + '%'); };
       inp.addEventListener('input', set);
       set();
+    });
+
+    /* ---------------- 展开全部 12 类 */
+    var exp = box.querySelector('[data-role="expand-bars"]');
+    if (exp) {
+      var wrapBars = box.querySelector('.lab-allbars');
+      exp.addEventListener('click', function () {
+        var on = wrapBars.classList.toggle('expanded');
+        exp.textContent = on ? '收起 12 类 ↑' : '展开全部 12 类 ↓';
+      });
     }
+
+    /* ---------------- 换类别热力图 */
+    var sel = box.querySelector('[data-role="cam-class"]');
+    if (sel) {
+      sel.addEventListener('change', function () {
+        var idx = parseInt(sel.value, 10);
+        var note = box.querySelector('[data-role="cam-class-note"]');
+        var img = box.querySelector('.cmp4 .cmp4-top img');
+        if (!img || isNaN(idx)) return;
+        var oldLabel = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
+        if (note) note.innerHTML = '<span class="lab-spin"></span> 正在按「' + esc(oldLabel) + '」重算…';
+        fetch('/api/cam', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_url: data.image_url, class_index: idx })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (!res.ok) throw new Error(res.error || '热力图生成失败');
+          img.src = res.url;
+          // 换图动画：淡入一下
+          img.style.opacity = 0.25;
+          requestAnimationFrame(function () { img.style.transition = 'opacity .35s'; img.style.opacity = 1; });
+          if (note) note.textContent = '已切换为「' + clsLabel(res.class) + '」';
+        }).catch(function (err) {
+          if (note) note.textContent = '失败：' + err.message;
+        });
+      });
+    }
+
+    /* ---------------- 遮挡敏感度 */
+    function bindOccl(btn) {
+      var out = box.querySelector('[data-role="occl-out"]');
+      if (!btn || !out) return;
+      btn.addEventListener('click', function () {
+        var old = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="lab-spin"></span> 正在逐格遮挡…';
+        fetch('/api/occlusion', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_url: data.image_url })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (!res.ok) throw new Error(res.error || '计算失败');
+          var md = (res.max_drop || 0) * 100;
+          out.innerHTML = '<div class="res4-label"><b>遮挡敏感度图</b><span>7×7 网格 · 每格遮灰</span></div>' +
+            '<img src="' + esc(res.url) + '" alt="遮挡敏感度图">' +
+            '<p class="lab-note">遮住最敏感的那一格时，模型对原判定的置信度下降 <b>' + md.toFixed(1) + ' 个百分点</b>（原置信度 ' + ((res.base_conf || 0) * 100).toFixed(1) + '%）。颜色越红，说明模型越离不开这里的画面信息。</p>';
+        }).catch(function (err) {
+          out.innerHTML = '<p class="lab-note">遮挡测试失败：' + esc(err.message) + '</p>';
+        }).finally(function () { btn.disabled = false; btn.innerHTML = old; });
+      });
+    }
+
+    /* ---------------- 归因方法对比 */
+    function bindCmp(btn) {
+      var out = box.querySelector('[data-role="cmp-out"]');
+      if (!btn || !out) return;
+      btn.addEventListener('click', function () {
+        var old = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="lab-spin"></span> 正在计算归因…';
+        fetch('/api/cam_compare', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_url: data.image_url })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (!res.ok) throw new Error(res.error || '计算失败');
+          var figs = (res.panels || []).map(function (p) {
+            if (!p.url) return '<figure><figcaption>' + esc(p.name) + ' · 不可用</figcaption></figure>';
+            return '<figure><img src="' + esc(p.url) + '" alt="' + esc(p.name) + ' 归因"><figcaption>' + esc(p.name) + '</figcaption></figure>';
+          }).join('');
+          out.innerHTML = '<div class="res4-label"><b>归因方法对比</b><span>' + (res.mode === 'torch' ? '本地 PyTorch · 4 种方法' : '线上轻量模式') + '</span></div>' +
+            '<div class="lab-cmpgrid">' + figs + '</div>' +
+            (res.note ? '<p class="lab-note">' + esc(res.note) + '</p>' : '');
+        }).catch(function (err) {
+          out.innerHTML = '<p class="lab-note">归因对比失败：' + esc(err.message) + '</p>';
+        }).finally(function () { btn.disabled = false; btn.innerHTML = old; });
+      });
+    }
+
+    bindOccl(box.querySelector('[data-act="occl"]'));
+    bindCmp(box.querySelector('[data-act="cmp"]'));
   };
 
   /* 发送一张 File / Blob 去 /api/try */
