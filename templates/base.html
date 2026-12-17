@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='lab.css', v=asset_v) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='fix.css', v=asset_v) }}">
 </head>
-<body>
+<body class="{% if request.endpoint == 'login' %}page-login{% endif %}">
 <i class="v4-progress" id="v4Progress" aria-hidden="true"></i>
 
 <header class="v3-top">
