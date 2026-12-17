@@ -53,7 +53,7 @@
   </div>
 </header>
 
-<main>
+<main class="{% if request.endpoint in ['login', 'register'] %}main-auth{% endif %}">
   {% block body %}{% endblock %}
 </main>
 

@@ -1,6 +1,30 @@
 (function () {
   'use strict';
 
+  var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  var SUBMIT_TEXT = { loginForm: '登录', registerForm: '创建账户并进入' };
+
+  /* ---------- 提交按钮加载态的复位（浏览器返回 / bfcache 恢复不再卡住） ---------- */
+  function clearLoading(form) {
+    if (!form) return;
+    var btn = form.querySelector('.auth-submit');
+    if (!btn || !btn.classList.contains('loading')) return;
+    btn.classList.remove('loading');
+    btn.disabled = false;
+    var txt = btn.querySelector('.auth-submit-text');
+    if (txt && SUBMIT_TEXT[form.id]) txt.textContent = SUBMIT_TEXT[form.id];
+  }
+  function resetLoading() {
+    clearLoading(document.getElementById('loginForm'));
+    clearLoading(document.getElementById('registerForm'));
+  }
+  window.addEventListener('pageshow', resetLoading);
+  window.addEventListener('pagehide', resetLoading);
+  window.addEventListener('popstate', resetLoading);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) resetLoading();
+  });
+
   /* ---------- 密码显示 / 隐藏 ---------- */
   document.querySelectorAll('[data-eye]').forEach(function (btn) {
     var input = document.getElementById(btn.dataset.eye);
@@ -15,21 +39,39 @@
     });
   });
 
-  /* ---------- 登录表单：提交时的加载态 ---------- */
+  /* ---------- 登录表单：提交时的加载态 + 超时兜底 ---------- */
   var loginForm = document.getElementById('loginForm');
   if (loginForm) {
+    var loginTimer = null;
     loginForm.addEventListener('submit', function () {
-      if (loginForm.checkValidity && !loginForm.checkValidity()) return;
       var btn = loginForm.querySelector('.auth-submit');
       if (!btn) return;
       btn.classList.add('loading');
       btn.disabled = true;
       var txt = btn.querySelector('.auth-submit-text');
       if (txt) txt.textContent = '正在登录…';
+      if (loginTimer) clearTimeout(loginTimer);
+      loginTimer = setTimeout(function () {
+        if (!btn.classList.contains('loading')) return;
+        clearLoading(loginForm);
+        var card = loginForm.parentNode;
+        var note = card.querySelector('.auth-note.error');
+        if (!note) {
+          note = document.createElement('div');
+          note.className = 'auth-note error';
+          note.setAttribute('role', 'alert');
+          card.insertBefore(note, loginForm);
+        }
+        note.textContent = '登录超时了，请检查网络后再试一次。';
+        note.hidden = false;
+      }, 25000);
+    });
+    window.addEventListener('pagehide', function () {
+      if (loginTimer) { clearTimeout(loginTimer); loginTimer = null; }
     });
   }
 
-  /* ---------- 注册：分步提示 / 验证码发送 / 6 格验证码 / 密码强度 ---------- */
+  /* ---------- 注册：分步提示 / 拼图人机验证 / 验证码发送 / 6 格验证码 / 密码强度 ---------- */
   var regForm = document.getElementById('registerForm');
   if (!regForm) return;
 
@@ -41,7 +83,6 @@
   var sendBtn = document.getElementById('sendCode');
   var notice = document.getElementById('authNotice');
   var steps = Array.prototype.slice.call(regForm.parentNode.querySelectorAll('.auth-steps li'));
-  var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   var timer = null, left = 0;
 
   function showNotice(msg, ok) {
@@ -181,10 +222,215 @@
     });
   }
 
-  /* 发送验证码 */
+  /* ---------- 拼图滑块人机验证 ---------- */
+  var captchaBox = document.getElementById('captchaBox');
+  var captchaBg = document.getElementById('captchaBg');
+  var captchaPiece = document.getElementById('captchaPiece');
+  var captchaSlider = document.getElementById('captchaSlider');
+  var captchaFill = document.getElementById('captchaFill');
+  var captchaThumb = document.getElementById('captchaThumb');
+  var captchaSliderText = document.getElementById('captchaSliderText');
+  var captchaMsg = document.getElementById('captchaMsg');
+  var captchaRefresh = document.getElementById('captchaRefresh');
+  var captchaCancel = document.getElementById('captchaCancel');
+  var captchaToken = '';
+  var captchaData = null;
+  var captchaPct = 0;
+  var captchaBusy = false;
+  var captchaSolved = false;
+  var captchaDrag = null;
+  var captchaSeq = 0;
+
+  function captchaTrack() {
+    var tw = (captchaThumb && captchaThumb.offsetWidth) || 40;
+    return Math.max(1, (captchaSlider ? captchaSlider.clientWidth : 0) - tw - 8);
+  }
+  function positionCaptcha(pct) {
+    if (!captchaData || !captchaBg || !captchaPiece) return;
+    captchaPct = Math.max(0, Math.min(100, pct));
+    var sw = captchaBg.clientWidth || 320;
+    var boxW = sw * captchaData.box / captchaData.w;
+    var travel = Math.max(0, sw - boxW);
+    captchaPiece.style.left = (captchaPct / 100 * travel) + 'px';
+    var track = captchaTrack();
+    var tw = (captchaThumb && captchaThumb.offsetWidth) || 40;
+    if (captchaThumb) captchaThumb.style.transform = 'translateX(' + (captchaPct / 100 * track) + 'px)';
+    if (captchaFill) captchaFill.style.width = (4 + captchaPct / 100 * track + tw / 2) + 'px';
+    if (captchaSlider) captchaSlider.setAttribute('aria-valuenow', String(Math.round(captchaPct)));
+  }
+  function loadCaptcha() {
+    if (!captchaBox) return;
+    captchaBusy = true;
+    captchaSolved = false;
+    captchaData = null;
+    captchaPct = 0;
+    captchaDrag = null;
+    var seq = ++captchaSeq;
+    captchaPiece.style.visibility = 'hidden';
+    captchaSlider.classList.remove('dragging');
+    fetch('/api/auth/captcha', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (seq !== captchaSeq) return;
+        if (!d || !d.ok) throw new Error((d && d.error) || '验证加载失败');
+        captchaData = d;
+        captchaBg.src = d.bg;
+        captchaPiece.src = d.piece;
+        captchaPiece.style.width = (d.box / d.w * 100) + '%';
+        captchaPiece.style.top = (d.y / d.h * 100) + '%';
+        captchaPiece.style.visibility = 'visible';
+        captchaBusy = false;
+        positionCaptcha(0);
+      })
+      .catch(function () {
+        if (seq !== captchaSeq) return;
+        captchaBusy = false;
+        captchaMsg.textContent = '验证图片没加载出来，点“换一张”重试';
+        captchaMsg.hidden = false;
+      });
+  }
+  function openCaptcha() {
+    if (!captchaBox || !sendBtn) return;
+    captchaBox.hidden = false;
+    captchaBox.classList.remove('ok', 'shake');
+    captchaMsg.hidden = true;
+    captchaSliderText.textContent = '按住滑块向右拖动';
+    captchaToken = '';
+    sendBtn.disabled = true;
+    sendBtn.textContent = '完成验证后发送';
+    loadCaptcha();
+    try { captchaBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (err) {}
+  }
+  function resetSendBtn() {
+    if (!sendBtn || timer) return;
+    sendBtn.disabled = false;
+    sendBtn.textContent = '发送验证码';
+  }
+  function closeCaptcha(keepToken) {
+    if (!captchaBox) return;
+    captchaBox.hidden = true;
+    captchaBox.classList.remove('ok', 'shake');
+    captchaSeq++;
+    captchaBusy = false;
+    captchaSolved = false;
+    captchaData = null;
+    captchaDrag = null;
+    captchaSlider.classList.remove('dragging');
+    if (!keepToken) captchaToken = '';
+    resetSendBtn();
+  }
+  function failCaptcha(msg) {
+    captchaBox.classList.remove('shake');
+    void captchaBox.offsetWidth;
+    captchaBox.classList.add('shake');
+    captchaMsg.textContent = msg + '，已为你换一张';
+    captchaMsg.hidden = false;
+    positionCaptcha(0);
+    captchaSolved = false;
+    captchaData = null;
+    captchaBusy = true;
+    setTimeout(function () {
+      if (!captchaBox.hidden && !captchaSolved) loadCaptcha();
+    }, 420);
+  }
+  function verifyCaptcha() {
+    if (!captchaData || captchaBusy || captchaSolved) return;
+    captchaBusy = true;
+    var d = captchaData;
+    var x = Math.round(captchaPct / 100 * (d.w - d.box));
+    fetch('/api/auth/captcha/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: d.id, x: x })
+    })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: '验证服务开小差了' }; }); })
+      .then(function (res) {
+        if (res && res.ok && res.token) {
+          captchaSolved = true;
+          captchaBusy = false;
+          captchaToken = res.token;
+          captchaBox.classList.add('ok');
+          captchaMsg.hidden = true;
+          captchaSliderText.textContent = '验证通过';
+          captchaSlider.removeAttribute('aria-valuenow');
+          setTimeout(function () {
+            captchaSliderText.textContent = '按住滑块向右拖动';
+            if (captchaBox.hidden) return;
+            closeCaptcha(true);
+            requestSendCode();
+          }, 300);
+        } else {
+          captchaBusy = false;
+          failCaptcha((res && res.error) || '没对准，再试一次');
+        }
+      })
+      .catch(function () {
+        captchaBusy = false;
+        failCaptcha('网络不稳定，验证没通过');
+      });
+  }
+  if (captchaBox) {
+    captchaSlider.addEventListener('pointerdown', function (e) {
+      if (captchaBusy || captchaSolved || !captchaData) return;
+      if (typeof e.button === 'number' && e.button !== 0) return;
+      captchaDrag = { id: e.pointerId, x: e.clientX, pct: captchaPct, track: captchaTrack() };
+      captchaSlider.classList.add('dragging');
+      if (captchaMsg) captchaMsg.hidden = true;
+      try { captchaSlider.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    });
+    captchaSlider.addEventListener('pointermove', function (e) {
+      if (!captchaDrag || e.pointerId !== captchaDrag.id) return;
+      positionCaptcha(captchaDrag.pct + (e.clientX - captchaDrag.x) / captchaDrag.track * 100);
+    });
+    captchaSlider.addEventListener('pointerup', function (e) {
+      if (!captchaDrag || e.pointerId !== captchaDrag.id) return;
+      captchaDrag = null;
+      captchaSlider.classList.remove('dragging');
+      verifyCaptcha();
+    });
+    captchaSlider.addEventListener('pointercancel', function (e) {
+      if (!captchaDrag || e.pointerId !== captchaDrag.id) return;
+      captchaDrag = null;
+      captchaSlider.classList.remove('dragging');
+      positionCaptcha(0);
+    });
+    captchaSlider.addEventListener('keydown', function (e) {
+      if (captchaBusy || captchaSolved || !captchaData) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        positionCaptcha(captchaPct + (e.key === 'ArrowRight' ? 3 : -3));
+        e.preventDefault();
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        verifyCaptcha();
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('resize', function () {
+      if (!captchaBox.hidden && captchaData) positionCaptcha(captchaPct);
+    });
+    if (captchaRefresh) {
+      captchaRefresh.addEventListener('click', function () {
+        if (captchaBusy) return;
+        captchaMsg.hidden = true;
+        captchaBox.classList.remove('ok', 'shake');
+        captchaSolved = false;
+        captchaData = null;
+        captchaPct = 0;
+        loadCaptcha();
+      });
+    }
+    if (captchaCancel) {
+      captchaCancel.addEventListener('click', function () { closeCaptcha(false); });
+    }
+  }
+
+  /* 发送验证码：先人机验证，再请求后端（后端还有限流） */
+  function formatWait(sec) {
+    return sec >= 120 ? Math.ceil(sec / 60) + ' 分钟' : sec + 's';
+  }
   function startCountdown(sec) {
-    left = sec;
-    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = '重发 ' + left + 's'; }
+    left = Math.max(1, Math.round(sec));
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = '重发 ' + formatWait(left); }
     if (timer) clearInterval(timer);
     timer = setInterval(function () {
       left -= 1;
@@ -192,12 +438,60 @@
         clearInterval(timer); timer = null;
         if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = '重新发送'; }
       } else if (sendBtn) {
-        sendBtn.textContent = '重发 ' + left + 's';
+        sendBtn.textContent = '重发 ' + formatWait(left);
       }
     }, 1000);
   }
+  function requestSendCode() {
+    clearNotice();
+    fieldError('email', '');
+    var email = (emailEl.value || '').trim();
+    if (!EMAIL_RE.test(email)) {
+      fieldError('email', '请先填写有效的邮箱地址');
+      emailEl.focus();
+      resetSendBtn();
+      return;
+    }
+    if (!captchaToken) { openCaptcha(); return; }
+    if (sendBtn.disabled && sendBtn.textContent === '发送中…') return;
+    sendBtn.disabled = true;
+    sendBtn.textContent = '发送中…';
+    var token = captchaToken;
+    captchaToken = '';
+    fetch('/api/auth/email-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email, captchaToken: token })
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: '验证码发送失败，请稍后再试' }; })
+        .then(function (j) { return { status: r.status, j: j || {} }; });
+    }).then(function (res) {
+      if (res.j.ok) {
+        var msg = res.j.message || '验证码已发送，请检查邮箱（包括垃圾箱）。';
+        if (res.j.devCode) msg += ' 测试验证码：' + res.j.devCode;
+        showNotice(msg + ' 10 分钟内有效。', true);
+        startCountdown(60);
+        if (boxes[0]) boxes[0].focus();
+      } else {
+        var m = res.j.error || '验证码发送失败，请稍后再试';
+        showNotice(m, false);
+        sendBtn.textContent = '发送验证码';
+        if (res.status === 429 && res.j.retry_after) {
+          startCountdown(Math.min(900, res.j.retry_after));
+        } else {
+          sendBtn.disabled = false;
+        }
+        if (res.j.captcha) closeCaptcha(false);
+        if (/邮箱/.test(m) && !/已注册|已经注册|刚发过/.test(m)) fieldError('email', m);
+      }
+    }).catch(function () {
+      showNotice('网络不稳定，验证码没有发出去，请稍后再试。', false);
+      resetSendBtn();
+    });
+  }
   if (sendBtn) {
     sendBtn.addEventListener('click', function () {
+      if (sendBtn.disabled) return;
       clearNotice();
       fieldError('email', '');
       var email = (emailEl.value || '').trim();
@@ -206,34 +500,8 @@
         emailEl.focus();
         return;
       }
-      sendBtn.disabled = true;
-      sendBtn.textContent = '发送中…';
-      fetch('/api/auth/email-code', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email })
-      }).then(function (r) {
-        return r.json().catch(function () { return { ok: false, error: '验证码发送失败，请稍后再试' }; })
-          .then(function (j) { return { status: r.status, j: j || {} }; });
-      }).then(function (res) {
-        if (res.j.ok) {
-          var msg = res.j.message || '验证码已发送，请检查邮箱（包括垃圾箱）。';
-          if (res.j.devCode) msg += ' 测试验证码：' + res.j.devCode;
-          showNotice(msg + ' 10 分钟内有效。', true);
-          startCountdown(60);
-          if (boxes[0]) boxes[0].focus();
-        } else {
-          var m = res.j.error || '验证码发送失败，请稍后再试';
-          showNotice(m, false);
-          sendBtn.disabled = false;
-          sendBtn.textContent = '发送验证码';
-          if (/邮箱/.test(m) && !/已注册|已经注册/.test(m)) fieldError('email', m);
-        }
-      }).catch(function () {
-        showNotice('网络不稳定，验证码没有发出去，请稍后再试。', false);
-        sendBtn.disabled = false;
-        sendBtn.textContent = '发送验证码';
-      });
+      if (!captchaToken) openCaptcha();
+      else requestSendCode();
     });
   }
 
@@ -282,17 +550,4 @@
   if (initCode) boxes.forEach(function (b, i) { b.value = initCode.charAt(i) || ''; });
   syncCode();
   refreshPw(false);
-
-  /* 浏览器后退恢复页面时，取消按钮的加载态 */
-  window.addEventListener('pageshow', function (ev) {
-    if (!ev.persisted) return;
-    document.querySelectorAll('.auth-submit.loading').forEach(function (b) {
-      b.classList.remove('loading');
-      b.disabled = false;
-    });
-    document.querySelectorAll('.auth-submit-text').forEach(function (t) {
-      if (t.closest('#loginForm')) t.textContent = '登录';
-      else if (t.closest('#registerForm')) t.textContent = '创建账户并进入';
-    });
-  });
 })();

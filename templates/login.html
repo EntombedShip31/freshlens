@@ -58,7 +58,6 @@
         </button>
       </form>
       <p class="v3-auth-alt">还没有账户？<a href="{{ url_for('register', next=next_url) if next_url else url_for('register') }}">创建一个</a></p>
-      <p class="auth-fine">账号由回问主站统一认证，密码不会保存在本站。</p>
     </div>
     <div class="auth-school">
       <span class="auth-school-logo"><img src="{{ url_for('static', filename='img/scujj-logo.png') }}" alt="四川大学锦江学院校徽" width="38" height="38"></span>

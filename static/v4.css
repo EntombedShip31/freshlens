@@ -1395,3 +1395,115 @@ html[data-theme="dark"] .auth-steps li{background:rgba(255,255,255,.05)}
   .v3-auth-card .v3-field .code-boxes input{height:50px;font-size:21px}
   .auth-school-name{font-size:16px}
 }
+
+/* ============================================================
+   v9：认证页紧凑上移 / 紫色校徽 / 水果鼠标光标 / 拼图人机验证
+   ============================================================ */
+
+/* —— 认证页整体上移、压缩留白 —— */
+main.main-auth{padding:10px 40px 40px}
+.main-auth .v3-auth{
+  margin:0 auto;max-width:1320px;min-height:0;border-radius:26px;
+}
+.main-auth .v3-auth-left{padding:30px 54px 176px;justify-content:flex-start}
+.main-auth .v3-auth-left h1{font-size:clamp(34px,3.3vw,48px)}
+.main-auth .v3-auth-left p{font-size:16.5px;line-height:1.64;margin-top:10px}
+.main-auth .v3-auth-points{margin-top:12px;gap:8px}
+.main-auth .v3-auth-points b{font-size:16.5px}
+.main-auth .v3-auth-right{padding:26px 32px 24px}
+.main-auth .auth-head h2{font-size:32px;margin-bottom:4px}
+.main-auth .auth-head .sub{margin-bottom:14px}
+.main-auth .v3-auth-card .auth-field{margin-bottom:13px}
+.main-auth .auth-label-row{margin-bottom:6px}
+.main-auth .v3-auth-card .v3-field .auth-input input{height:49px}
+.main-auth .v3-auth-card .v3-field .code-boxes input{height:52px;font-size:22px}
+.main-auth .v3-auth-card .auth-submit{height:50px;margin-top:6px}
+.main-auth .v3-auth-alt{margin-top:13px}
+.main-auth .auth-school{margin-top:16px;gap:10px}
+.main-auth .auth-school-logo{width:42px;height:42px}
+.main-auth .auth-school-logo img{width:34px;height:34px}
+.main-auth .auth-school-name{font-size:16.5px}
+.auth-school-logo{border-color:rgba(94,44,138,.22);box-shadow:0 6px 16px rgba(94,44,138,.15)}
+html[data-theme="dark"] .auth-school-logo{border-color:rgba(255,255,255,.2);box-shadow:0 6px 16px rgba(0,0,0,.38)}
+
+/* —— 拼图滑块人机验证 —— */
+.auth-captcha{
+  margin:2px 0 14px;padding:12px;border-radius:16px;
+  border:1px solid var(--line);background:var(--surface);
+  transition:border-color .25s,background .25s;
+}
+.auth-captcha[hidden]{display:none}
+.auth-captcha.ok{border-color:var(--accent);background:var(--accent-soft)}
+.captcha-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.captcha-head b{font-size:14.5px;font-weight:650;color:var(--ink)}
+.captcha-acts{display:flex;gap:12px;flex:0 0 auto}
+.captcha-act{border:0;background:none;padding:2px;font:inherit;font-size:14px;font-weight:650;color:var(--accent)}
+.captcha-act:hover{text-decoration:underline}
+.captcha-stage{
+  position:relative;width:100%;aspect-ratio:320/168;border-radius:12px;overflow:hidden;
+  background:#DCE8DF;user-select:none;-webkit-user-select:none;
+}
+.captcha-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;user-select:none}
+.captcha-piece{
+  position:absolute;top:10%;left:0;height:auto;display:block;pointer-events:none;user-select:none;
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.34));will-change:left;
+}
+.captcha-slider{
+  position:relative;height:48px;margin-top:10px;border-radius:13px;overflow:hidden;
+  border:1px solid var(--line);background:var(--panel);
+  touch-action:none;user-select:none;-webkit-user-select:none;
+}
+.captcha-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--accent-soft);pointer-events:none;transition:width .08s linear}
+.captcha-slider-text{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-left:26px;
+  font-size:14px;font-weight:550;color:var(--muted);pointer-events:none;transition:opacity .2s;
+}
+.captcha-slider.dragging .captcha-slider-text{opacity:.4}
+.captcha-thumb{
+  position:absolute;left:4px;top:3px;width:40px;height:40px;border-radius:11px;
+  background:var(--accent);color:#fff;display:grid;place-items:center;
+  box-shadow:0 5px 14px rgba(11,122,67,.3);will-change:transform;pointer-events:none;
+}
+.captcha-thumb svg{width:19px;height:19px}
+html[data-theme="dark"] .captcha-thumb{color:#062012}
+html[data-theme="dark"] .captcha-stage{background:#12241A}
+@keyframes captchaShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.auth-captcha.shake{animation:captchaShake .4s}
+
+/* —— 水果主题鼠标光标套件 —— */
+:root{
+  --cur-arrow:url("/static/img/cursors/arrow.svg") 3 2,auto;
+  --cur-pointer:url("/static/img/cursors/pointer.svg") 10 3,pointer;
+  --cur-grab:url("/static/img/cursors/grab.svg") 16 17,grab;
+  --cur-text:url("/static/img/cursors/text.svg") 16 16,text;
+}
+html,body{cursor:var(--cur-arrow)}
+a,area,button,summary,select,[role="button"],[onclick],label[for],
+input[type="checkbox"],input[type="radio"],input[type="file"],input[type="submit"],input[type="button"],input[type="reset"],input[type="range"],
+.auth-eye,.auth-send,.captcha-act,.v3-icon-btn,.v3-btn,.v3-link-btn,.v3-pill-btn,.v3-select-btn,.v3-select-menu button,
+.lab-btn,.lab-expand,.lab-select,.lab-toggle,.lab-out label,.theme-btn,.tray-toggle,.chip4,.drop,.v3-drop,.fill-demo,
+.bres-tile,.ch-choices button,.gal-random,.stage-clear,.stage-del,.review-form .mini,.sample-thumb,.gal-card,.sample-chip,
+[class*="-btn"]:not(:disabled),[class*="chip"]:not(input){cursor:var(--cur-pointer)!important}
+input:not([type]),input[type="text"],input[type="email"],input[type="password"],input[type="number"],input[type="search"],input[type="tel"],input[type="url"],textarea{cursor:var(--cur-text)!important}
+.login-stage img[data-fruit],.login-stage img[data-fruit].dragging,
+.cmp4,.cmp4 input[type="range"],.cmp4:active,.cmp4 input[type="range"]:active,
+.captcha-slider,.captcha-thumb{cursor:var(--cur-grab)!important}
+button:disabled,input:disabled,select:disabled,textarea:disabled,.auth-send:disabled,.v3-btn:disabled{cursor:not-allowed!important}
+
+@media(max-width:960px){
+  main.main-auth{padding:10px 12px 30px}
+  .main-auth .v3-auth{margin:0;border-radius:20px;max-width:none}
+  .main-auth .v3-auth-left{padding:26px 22px 186px}
+  .main-auth .v3-auth-left h1{font-size:32px}
+  .main-auth .v3-auth-left p{font-size:15.5px;line-height:1.6;margin-top:10px}
+  .main-auth .v3-auth-points{display:none}
+  .main-auth .v3-auth-right{padding:22px 20px 24px}
+  .main-auth .auth-school{margin-top:14px}
+}
+@media(max-width:520px){
+  main.main-auth{padding:8px 8px 24px}
+  .main-auth .v3-auth-left{padding:22px 18px 178px}
+  .main-auth .v3-auth-left h1{font-size:30px}
+  .main-auth .v3-auth-right{padding:20px 16px 22px}
+  .main-auth .auth-head h2{font-size:29px}
+}

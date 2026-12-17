@@ -44,6 +44,27 @@
           </div>
           <p class="auth-hint err" data-err="email"{% if not field_errors.get('email') %} hidden{% endif %}>{{ field_errors.get('email') or '' }}</p>
         </div>
+        <div class="auth-captcha" id="captchaBox" hidden>
+          <div class="captcha-head">
+            <b>拖动果块，对齐缺口</b>
+            <span class="captcha-acts">
+              <button type="button" class="captcha-act" id="captchaRefresh">换一张</button>
+              <button type="button" class="captcha-act" id="captchaCancel">取消</button>
+            </span>
+          </div>
+          <div class="captcha-stage" id="captchaStage">
+            <img class="captcha-bg" id="captchaBg" alt="人机验证图片" draggable="false">
+            <img class="captcha-piece" id="captchaPiece" alt="" draggable="false">
+          </div>
+          <div class="captcha-slider" id="captchaSlider" role="slider" tabindex="0" aria-label="拖动果块对齐缺口" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="captcha-fill" id="captchaFill"></div>
+            <span class="captcha-slider-text" id="captchaSliderText">按住滑块向右拖动</span>
+            <div class="captcha-thumb" id="captchaThumb" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="m12 6 6 6-6 6"/></svg>
+            </div>
+          </div>
+          <p class="auth-hint err" id="captchaMsg" hidden></p>
+        </div>
         <div class="v3-field auth-field">
           <div class="auth-label-row">
             <label for="codeBox1">邮箱验证码</label>
@@ -90,7 +111,6 @@
         </button>
       </form>
       <p class="v3-auth-alt">已有账户？<a href="{{ url_for('login', next=next_url) if next_url else url_for('login') }}">直接登录</a></p>
-      <p class="auth-fine">验证码 10 分钟内有效；账号与邮箱由回问主站统一保存。</p>
     </div>
     <div class="auth-school">
       <span class="auth-school-logo"><img src="{{ url_for('static', filename='img/scujj-logo.png') }}" alt="四川大学锦江学院校徽" width="38" height="38"></span>

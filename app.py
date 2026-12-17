@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import base64
 import csv
 import io
 import json
@@ -15,6 +16,8 @@ import os
 import random
 import re
 import secrets
+import threading
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -26,7 +29,7 @@ from flask import (Flask, abort, flash, jsonify, redirect, render_template,
                    request, send_file, session, url_for)
 from flask_sqlalchemy import SQLAlchemy
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 from sqlalchemy import case, func
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -56,6 +59,25 @@ ADMIN_PASSWORD = os.environ.get("SHIAN_ADMIN_PASSWORD", "123456")
 # 统一认证：注册 / 登录直接调用回问主站（therecall.xyz）的账号接口
 RECALL_AUTH_BASE = os.environ.get("RECALL_AUTH_BASE", "https://therecall.xyz").rstrip("/")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+# 人机验证（滑块拼图）+ 验证码发送限流：防止脚本反复刷邮箱验证码
+CAPTCHA_DEBUG = os.environ.get("SHIAN_CAPTCHA_DEBUG") == "1"
+CAPTCHA_W, CAPTCHA_H, CAPTCHA_BOX = 320, 168, 56
+CAPTCHA_TOL = 8            # 拼图对齐容差（原图坐标像素）
+CAPTCHA_TTL = 180          # 单张拼图 3 分钟内有效
+CAPTCHA_TOKEN_TTL = 300    # 拼图通过后的一次性令牌 5 分钟内有效
+CODE_COOLDOWN = 60         # 同一邮箱 60 秒冷却
+CODE_IP_LIMIT = 5          # 同一 IP 10 分钟最多触发 5 次短信/邮件发送
+CODE_IP_WINDOW = 600
+CODE_EMAIL_LIMIT = 3       # 同一邮箱 1 小时最多 3 次
+CODE_EMAIL_WINDOW = 3600
+_AUTH_GUARD_LOCK = threading.Lock()
+_CAPTCHA_CHALLENGES: dict[str, dict] = {}
+_CAPTCHA_TOKENS: dict[str, float] = {}
+_CODE_SEND_EMAIL_LAST: dict[str, float] = {}
+_CODE_SEND_EMAIL_TIMES: dict[str, list[float]] = {}
+_CODE_SEND_IP_TIMES: dict[str, list[float]] = {}
+_CAPTCHA_MASK_CACHE: Image.Image | None = None
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "shian-dev-secret")
@@ -290,6 +312,154 @@ def _enter(user: "User", next_url: str = "") -> "redirect":
     return redirect(next_url)
 
 
+# ---------------------------------------------------------------- 人机验证与验证码限流
+def _client_ip() -> str:
+    """nginx 会覆盖 X-Real-IP 为真实对端地址；本机直连时回退 remote_addr。"""
+    ip = (request.headers.get("X-Real-IP") or "").strip()
+    if not ip:
+        ip = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+    return ip or (request.remote_addr or "unknown")
+
+
+def _prune_auth_guard(now: float) -> None:
+    for k in [k for k, v in _CAPTCHA_CHALLENGES.items() if v.get("exp", 0) < now]:
+        _CAPTCHA_CHALLENGES.pop(k, None)
+    for k in [k for k, v in _CAPTCHA_TOKENS.items() if v < now]:
+        _CAPTCHA_TOKENS.pop(k, None)
+    if len(_CAPTCHA_CHALLENGES) > 800:
+        _CAPTCHA_CHALLENGES.clear()
+    if len(_CAPTCHA_TOKENS) > 800:
+        _CAPTCHA_TOKENS.clear()
+    if len(_CODE_SEND_IP_TIMES) > 5000:
+        _CODE_SEND_IP_TIMES.clear()
+    if len(_CODE_SEND_EMAIL_TIMES) > 5000:
+        _CODE_SEND_EMAIL_TIMES.clear()
+
+
+def _captcha_mask() -> Image.Image:
+    """拼图果块轮廓：圆角方块 + 顶部与右侧各一个小圆榫，4 倍超采样抗锯齿。"""
+    global _CAPTCHA_MASK_CACHE
+    if _CAPTCHA_MASK_CACHE is not None:
+        return _CAPTCHA_MASK_CACHE
+    s, k = CAPTCHA_BOX, 4
+    m = Image.new("L", (s * k, s * k), 0)
+    d = ImageDraw.Draw(m)
+    d.rounded_rectangle((8 * k, 8 * k, 48 * k, 48 * k), radius=10 * k, fill=255)
+    d.ellipse((20 * k, 0, 36 * k, 16 * k), fill=255)
+    d.ellipse((40 * k, 20 * k, 56 * k, 36 * k), fill=255)
+    _CAPTCHA_MASK_CACHE = m.resize((s, s), Image.LANCZOS)
+    return _CAPTCHA_MASK_CACHE
+
+
+def _captcha_source() -> Image.Image:
+    items = gallery_items()
+    for _ in range(8):
+        if not items:
+            break
+        it = random.choice(items)
+        p = GALLERY_DIR / it["cls"] / it["name"]
+        if p.exists():
+            try:
+                im = Image.open(p)
+                im.load()
+                return im.convert("RGB")
+            except Exception:
+                continue
+    for name in ("apple.webp", "orange.webp", "tomato.webp"):
+        p = BASE / "static" / "img" / "produce" / name
+        if p.exists():
+            try:
+                return Image.open(p).convert("RGB")
+            except Exception:
+                pass
+    return Image.new("RGB", (CAPTCHA_W, CAPTCHA_H), (226, 238, 230))
+
+
+def _make_captcha() -> dict:
+    w, h, s = CAPTCHA_W, CAPTCHA_H, CAPTCHA_BOX
+    src = ImageOps.fit(_captcha_source(), (w, h), method=Image.LANCZOS).convert("RGBA")
+    x = random.randint(26, w - s - 14)
+    y = random.randint(22, h - s - 12)
+    mask = _captcha_mask()
+    # 果块：原图裁剪 + 白色描边，方便在复杂背景上辨认
+    crop = src.crop((x, y, x + s, y + s))
+    crop.putalpha(mask)
+    ring = ImageChops.subtract(mask.filter(ImageFilter.MaxFilter(5)), mask)
+    ring_rgba = Image.new("RGBA", (s, s), (255, 255, 255, 0))
+    ring_rgba.putalpha(ring.point(lambda v: int(v * 0.95)))
+    piece = Image.alpha_composite(ring_rgba, crop)
+    # 背景：挖出半透明暗坑 + 白色轮廓
+    full = Image.new("L", (w, h), 0)
+    full.paste(mask, (x, y))
+    dark = Image.new("RGBA", (w, h), (6, 18, 11, 0))
+    dark.putalpha(full.point(lambda v: int(v * 0.52)))
+    bg = Image.alpha_composite(src, dark)
+    edge = ImageChops.subtract(full.filter(ImageFilter.MaxFilter(5)), full)
+    edge_rgba = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+    edge_rgba.putalpha(edge.point(lambda v: int(v * 0.82)))
+    bg = Image.alpha_composite(bg, edge_rgba).convert("RGB")
+    b1, b2 = io.BytesIO(), io.BytesIO()
+    bg.save(b1, "JPEG", quality=84, optimize=True)
+    piece.save(b2, "PNG", optimize=True)
+    return {
+        "x": x, "y": y,
+        "bg": "data:image/jpeg;base64," + base64.b64encode(b1.getvalue()).decode("ascii"),
+        "piece": "data:image/png;base64," + base64.b64encode(b2.getvalue()).decode("ascii"),
+    }
+
+
+def _guard_429(error: str, wait: int):
+    wait = max(1, int(wait))
+    resp = jsonify(ok=False, error=error, retry_after=wait)
+    resp.status_code = 429
+    resp.headers["Retry-After"] = str(wait)
+    return resp
+
+
+@app.route("/api/auth/captcha", methods=["GET"])
+def api_auth_captcha():
+    """发一张水果拼图滑块验证题（不返回答案）。"""
+    now = time.time()
+    ch = _make_captcha()
+    cid = secrets.token_urlsafe(18)
+    with _AUTH_GUARD_LOCK:
+        _prune_auth_guard(now)
+        _CAPTCHA_CHALLENGES[cid] = {"x": ch["x"], "y": ch["y"], "exp": now + CAPTCHA_TTL, "tries": 0}
+    body = {"ok": True, "id": cid, "bg": ch["bg"], "piece": ch["piece"],
+            "y": ch["y"], "w": CAPTCHA_W, "h": CAPTCHA_H, "box": CAPTCHA_BOX}
+    if CAPTCHA_DEBUG:
+        body["answer"] = ch["x"]
+    resp = jsonify(body)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/auth/captcha/verify", methods=["POST"])
+def api_auth_captcha_verify():
+    """校验拼图对齐位置，通过后签发一次性 captchaToken。"""
+    payload = request.get_json(silent=True) or {}
+    cid = str(payload.get("id") or "")
+    try:
+        x = float(payload.get("x"))
+    except (TypeError, ValueError):
+        x = None
+    now = time.time()
+    with _AUTH_GUARD_LOCK:
+        item = _CAPTCHA_CHALLENGES.get(cid)
+        if not item or item["exp"] < now:
+            _CAPTCHA_CHALLENGES.pop(cid, None)
+            return jsonify(ok=False, error="验证已过期，请换一张再试"), 400
+        if x is None or abs(x - item["x"]) > CAPTCHA_TOL:
+            item["tries"] = item.get("tries", 0) + 1
+            if item["tries"] >= 5:
+                _CAPTCHA_CHALLENGES.pop(cid, None)
+            return jsonify(ok=False, error="没对准，再试一次"), 400
+        _CAPTCHA_CHALLENGES.pop(cid, None)
+        token = secrets.token_urlsafe(24)
+        _CAPTCHA_TOKENS[token] = now + CAPTCHA_TOKEN_TTL
+    return jsonify(ok=True, token=token)
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     next_url = request.args.get("next", "")
@@ -361,16 +531,46 @@ def register():
 
 @app.route("/api/auth/email-code", methods=["POST"])
 def api_email_code():
-    """转发主站的邮箱验证码接口，供注册页“发送验证码”按钮调用。"""
+    """转发主站的邮箱验证码接口：必须先过拼图人机验证，并受限流保护。"""
     payload = request.get_json(silent=True) or request.form
     email = str(payload.get("email", "")).strip().lower()
     if not EMAIL_RE.match(email):
         return jsonify(ok=False, error="请输入有效的邮箱地址"), 400
+    captcha_token = str(payload.get("captchaToken") or "")
+    now = time.time()
+    ip = _client_ip()
+    with _AUTH_GUARD_LOCK:
+        _prune_auth_guard(now)
+        exp = _CAPTCHA_TOKENS.get(captcha_token)
+        if not captcha_token or not exp or exp < now:
+            _CAPTCHA_TOKENS.pop(captcha_token, None)
+            return jsonify(ok=False, error="请先完成拼图人机验证", captcha=True), 400
+        last = _CODE_SEND_EMAIL_LAST.get(email, 0.0)
+        if now - last < CODE_COOLDOWN:
+            wait = int(CODE_COOLDOWN - (now - last)) + 1
+            return _guard_429(f"验证码刚发过，{wait} 秒后再试", wait)
+        ip_times = [t for t in _CODE_SEND_IP_TIMES.get(ip, []) if now - t < CODE_IP_WINDOW]
+        if len(ip_times) >= CODE_IP_LIMIT:
+            wait = int(ip_times[0] + CODE_IP_WINDOW - now) + 1
+            return _guard_429(f"请求太频繁，请 {max(1, wait // 60)} 分钟后再试", wait)
+        email_times = [t for t in _CODE_SEND_EMAIL_TIMES.get(email, []) if now - t < CODE_EMAIL_WINDOW]
+        if len(email_times) >= CODE_EMAIL_LIMIT:
+            wait = int(email_times[0] + CODE_EMAIL_WINDOW - now) + 1
+            return _guard_429(f"这个邮箱发送次数太多了，请 {max(1, wait // 60)} 分钟后再试", wait)
+        # 通过全部检查才消耗一次性拼图令牌，避免被限流时白做验证
+        _CAPTCHA_TOKENS.pop(captcha_token, None)
     status, data = _recall_auth("/auth/email-code", {"email": email, "purpose": "REGISTER"})
+    with _AUTH_GUARD_LOCK:
+        if status != 0:
+            _prune_auth_guard(now)
+            _CODE_SEND_IP_TIMES[ip] = [t for t in _CODE_SEND_IP_TIMES.get(ip, []) if now - t < CODE_IP_WINDOW] + [now]
+            if status == 200:
+                _CODE_SEND_EMAIL_LAST[email] = now
+                _CODE_SEND_EMAIL_TIMES[email] = [t for t in _CODE_SEND_EMAIL_TIMES.get(email, []) if now - t < CODE_EMAIL_WINDOW] + [now]
     if status == 200:
         return jsonify(ok=True,
                        message=data.get("message") or "验证码已发送，请检查邮箱（包括垃圾箱）。",
-                       devCode=data.get("devCode") or "")
+                       devCode=(data.get("devCode") or "") if CAPTCHA_DEBUG else "")
     msg = _recall_error(data, "验证码发送失败，请稍后再试")[0]
     return jsonify(ok=False, error=msg), (status if status >= 400 else 502)
 
