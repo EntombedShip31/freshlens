@@ -140,14 +140,14 @@ torch.manual_seed(SEED)
 
 # 以 notebook 所在目录为项目根；也可用环境变量 SHIAN_ROOT / SHIAN_DATA 覆盖
 ROOT = Path.cwd()
-for _guess in (ROOT, ROOT.parent, Path(r'D:\桌面\python语言面向对象程序设计作业文件夹\期末课程设计\食安慧眼')):
+for _guess in (ROOT, ROOT.parent):
     if (_guess / 'train.py').exists():
         ROOT = _guess
         break
 sys.path.insert(0, str(ROOT))
 
 # 数据根目录：按候选路径挑第一个真实存在的（避免残留环境变量指到相对路径）
-_cands = [Path(r'E:\datasets\shian'), Path(r'D:\datasets\shian'), ROOT / 'datasets' / 'shian']
+_cands = [ROOT / 'datasets' / 'shian', ROOT.parent / 'datasets' / 'shian']
 if os.environ.get('SHIAN_DATA'):
     _cands.insert(0, Path(os.environ['SHIAN_DATA']))
 DATA_ROOT = next((c for c in _cands if (c / 'train').is_dir()), _cands[0])
@@ -983,7 +983,7 @@ import sklearn, skimage, cv2 as _cv2, pandas as _pd
 print('sklearn :', sklearn.__version__, '| scikit-image:', skimage.__version__)
 print('OpenCV  :', _cv2.__version__, '| pandas:', _pd.__version__)
 print('\n复现步骤：')
-print('  1) 数据放 E:\\datasets\\shian（或用环境变量 SHIAN_DATA 指向别处）')
+print('  1) 数据放 datasets\\shian（或用环境变量 SHIAN_DATA 指向别处）')
 print('  2) 若 runs/ 下缺少对比模型：cmd /c experiments\\run_resnet18.cmd 与 experiments\\run_ablation.cmd')
 print('  3) 从头到尾运行本 notebook')
 """
@@ -1000,7 +1000,7 @@ nb = {
             "name": "python",
             "nbconvert_exporter": "python",
             "pygments_lexer": "ipython3",
-            "version": "3.12.14",
+            "version": "3.12",
         },
     },
     "nbformat": 4,

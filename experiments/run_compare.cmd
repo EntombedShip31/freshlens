@@ -1,6 +1,6 @@
 @echo off
 rem Contrast experiments for code.ipynb. Run from anywhere: experiments\run_compare.cmd
-rem batch=16 to stay inside the 15GB RAM / 8GB pagefile envelope on this laptop.
+rem batch=8 to stay inside the memory envelope of an 8GB-VRAM dev machine.
 setlocal
 set "PY=python"
 set "DATA=datasets\shian"

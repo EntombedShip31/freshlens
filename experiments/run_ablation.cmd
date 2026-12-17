@@ -1,8 +1,8 @@
 @echo off
 rem Ablation runs only (migration learning on/off). ResNet18 already finished.
 setlocal
-set "PY=E:\pyenv\shian\Scripts\python.exe"
-set "DATA=E:\datasets\shian"
+set "PY=python"
+set "DATA=datasets\shian"
 set "PYTHONIOENCODING=utf-8"
 set "PYTHONUTF8=1"
 set "OMP_NUM_THREADS=2"

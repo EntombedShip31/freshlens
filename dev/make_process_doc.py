@@ -262,7 +262,7 @@ def build():
     for _ in range(6):
         para(doc, '', indent=False)
     for line in ['课程名称：Python 程序设计', '设计题目：题目六　食堂食材新鲜度图像检测助手',
-                 '专业班级：计算机科学与技术', '姓名：喻冬毅', '完成时间：2026 年 12 月']:
+                 '专业班级：计算机科学与技术', '姓名：×××', '完成时间：2026 年 12 月']:
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.space_after = Pt(6)
