@@ -349,6 +349,20 @@ main:has(.v4-wide){max-width:1520px}
 .gal-card.picked{outline:3px solid var(--accent);outline-offset:2px}
 .gal-none{padding:60px 20px;text-align:center;color:var(--muted);font-size:16.5px}
 
+/* ---------- 分页（样张库 / 台账共用） ---------- */
+.pager4{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--line-soft)}
+.pager4[hidden]{display:none}
+.pager-info{font-size:14px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pager-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pager-btn,.pager-num{display:inline-flex;align-items:center;justify-content:center;height:40px;min-width:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-family:inherit;font-size:14.5px;font-weight:550;line-height:1;text-decoration:none;cursor:pointer;transition:color .16s,border-color .16s,background .16s,transform .16s}
+.pager-num{padding:0 12px;min-width:40px;font-variant-numeric:tabular-nums}
+.pager-btn:hover:not(:disabled):not(.is-off),.pager-num:hover:not(.is-on){color:var(--ink);border-color:rgba(0,0,0,.28);transform:translateY(-1px)}
+.pager-num.is-on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:650}
+.pager-btn:disabled,.pager-btn.is-off{opacity:.38;cursor:not-allowed;pointer-events:none}
+.pager-dots{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:40px;color:var(--muted);font-size:14px;user-select:none}
+.records-pager{margin:0;padding:14px 24px 16px;border-top:0}
+.records-pager + .table-footnote{padding-top:12px}
+
 /* ---------- 检测托盘 ---------- */
 .gal-tray{
   position:sticky;top:88px;background:var(--panel);border:1px solid var(--line-soft);
@@ -833,6 +847,13 @@ main:has(.v4-wide){max-width:1520px}
   .bars4{grid-template-columns:1fr}
   .bar4{grid-template-columns:96px 1fr 56px;font-size:13.5px}
   .gal-wall{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+  .pager4{justify-content:center;gap:10px}
+  .pager-info{width:100%;text-align:center}
+  .pager-nav{justify-content:center;gap:10px}
+  .pager-num,.pager-dots{display:none}
+  .pager-btn,.pager-num{height:38px;min-width:38px;padding:0 18px;font-size:14px}
+  .pager-dots{min-width:18px;height:36px}
+  .records-pager{padding:12px 14px 14px}
   .gal-tag{font-size:12px;padding:3px 8px;left:6px;bottom:6px}
   .gal-hero h1{font-size:40px}
   .gal-hero p{font-size:16px}
@@ -1659,7 +1680,9 @@ html[data-theme="dark"] .captcha-stage{background:#12241A}
   --cur-text:url("/static/img/cursors/text.svg") 16 16,text;
   --cur-notallowed:url("/static/img/cursors/not-allowed.svg") 16 16,not-allowed;
 }
-html,body{cursor:var(--cur-arrow)}
+html,body{cursor:var(--cur-arrow)!important}
+.v3-nav a,.v3-brand{cursor:var(--cur-pointer)!important}
+.v4-main,.records-page{cursor:var(--cur-arrow)!important}
 label,input[type="date"],input[type="time"],input[type="datetime-local"],input[type="month"],input[type="week"],
 .bres-tile.fail,.filter-control{cursor:var(--cur-arrow)!important}
 .v3-select,.v3-select-menu{cursor:var(--cur-pointer)!important}

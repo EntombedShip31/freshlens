@@ -13,9 +13,9 @@
   <title>{% block title %}食安慧眼{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
   <meta name="theme-color" content="#0B7A43">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='v4.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='lab.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='20261217') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='v4.css', v='20261217') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='lab.css', v='20261217') }}">
 </head>
 <body>
 <i class="v4-progress" id="v4Progress" aria-hidden="true"></i>
@@ -275,7 +275,7 @@
   };
 })();
 </script>
-<script src="{{ url_for('static', filename='v4.js') }}"></script>
+<script src="{{ url_for('static', filename='v4.js', v='20261217') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

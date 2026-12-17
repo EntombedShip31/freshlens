@@ -74,6 +74,7 @@
         {% endfor %}
       </div>
       <div class="gal-none" id="galNone" hidden>这个筛选条件下没有图片，换一个条件试试。</div>
+      <nav class="pager4 gal-pager" id="galPager" aria-label="样张分页" hidden></nav>
     </section>
 
     <aside class="gal-tray" id="tray" aria-label="检测托盘">
@@ -117,8 +118,11 @@ window.GAL_ITEMS = [
   const trayDrop = document.getElementById('trayDrop');
   const trayFile = document.getElementById('trayFile');
   const trayResult = document.getElementById('trayResult');
+  const GAL_PER_PAGE = 24;
+  const pagerEl = document.getElementById('galPager');
   let filterFood = '', filterState = '';
   let picked = null, busy = false;
+  let page = 1, filtered = cards;
 
   /* ---------------- 托盘展开/收起（窄屏） ---------------- */
   function isNarrow() { return window.innerWidth <= 980; }
@@ -131,19 +135,74 @@ window.GAL_ITEMS = [
   trayToggle.addEventListener('click', () => setTrayOpen(tray.classList.contains('collapsed')));
   window.addEventListener('resize', () => { document.body.classList.toggle('has-tray', isNarrow()); });
 
-  /* ---------------- 筛选 ---------------- */
+  /* ---------------- 筛选与分页 ---------------- */
   const chips = document.querySelectorAll('.chip4');
-  function visibleCards() { return cards.filter(c => !c.hidden); }
-  function applyFilter() {
-    let n = 0;
-    cards.forEach(c => {
-      const ok = (!filterFood || c.dataset.food === filterFood) && (!filterState || c.dataset.state === filterState);
-      c.hidden = !ok;
-      if (ok) n++;
+  function visibleCards() { return filtered; }
+  function pagerNumbers(cur, pages) {
+    if (pages <= 7) {
+      const all = [];
+      for (let i = 1; i <= pages; i++) all.push(i);
+      return all;
+    }
+    const set = new Set([1, pages, cur - 1, cur, cur + 1]);
+    if (cur <= 4) [2, 3, 4, 5].forEach(n => set.add(n));
+    if (cur >= pages - 3) [pages - 4, pages - 3, pages - 2, pages - 1].forEach(n => set.add(n));
+    const nums = Array.from(set).filter(n => n >= 1 && n <= pages).sort((a, b) => a - b);
+    const out = [];
+    nums.forEach((n, i) => {
+      if (i && n - nums[i - 1] > 1) out.push(null);
+      out.push(n);
     });
-    countEl.innerHTML = '共 <b>' + n + '</b> 张';
-    noneEl.hidden = n > 0;
+    return out;
   }
+  function renderPager(total, pages) {
+    if (!pagerEl) return;
+    pagerEl.hidden = pages <= 1;
+    if (pages <= 1) { pagerEl.innerHTML = ''; return; }
+    let html = '<span class="pager-info">第 ' + page + ' / ' + pages + ' 页</span><div class="pager-nav">';
+    html += page > 1
+      ? '<button type="button" class="pager-btn" data-page="' + (page - 1) + '">← 上一页</button>'
+      : '<button type="button" class="pager-btn" disabled>← 上一页</button>';
+    pagerNumbers(page, pages).forEach(n => {
+      if (n === null) html += '<span class="pager-dots">…</span>';
+      else if (n === page) html += '<button type="button" class="pager-num is-on" aria-current="page" data-page="' + n + '">' + n + '</button>';
+      else html += '<button type="button" class="pager-num" data-page="' + n + '">' + n + '</button>';
+    });
+    html += page < pages
+      ? '<button type="button" class="pager-btn" data-page="' + (page + 1) + '">下一页 →</button>'
+      : '<button type="button" class="pager-btn" disabled>下一页 →</button>';
+    html += '</div>';
+    pagerEl.innerHTML = html;
+  }
+  function renderPage() {
+    const total = filtered.length;
+    const pages = Math.max(1, Math.ceil(total / GAL_PER_PAGE));
+    page = Math.min(Math.max(page, 1), pages);
+    const start = (page - 1) * GAL_PER_PAGE;
+    const shown = new Set(filtered.slice(start, start + GAL_PER_PAGE));
+    cards.forEach(c => { c.hidden = !shown.has(c); });
+    renderPager(total, pages);
+  }
+  function applyFilter() {
+    filtered = cards.filter(c => (!filterFood || c.dataset.food === filterFood) && (!filterState || c.dataset.state === filterState));
+    page = 1;
+    countEl.innerHTML = '共 <b>' + filtered.length + '</b> 张';
+    noneEl.hidden = filtered.length > 0;
+    renderPage();
+  }
+  if (pagerEl) pagerEl.addEventListener('click', e => {
+    const btn = e.target.closest('[data-page]');
+    if (!btn) return;
+    const next = parseInt(btn.dataset.page, 10);
+    if (!next || next === page) return;
+    page = next;
+    renderPage();
+    const toolbar = document.querySelector('.gal-toolbar');
+    if (toolbar) {
+      const y = toolbar.getBoundingClientRect().top + window.scrollY - 92;
+      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+    }
+  });
   chips.forEach(btn => btn.addEventListener('click', () => {
     const group = btn.parentElement.id;
     document.querySelectorAll('#' + group + ' .chip4').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
@@ -306,6 +365,8 @@ window.GAL_ITEMS = [
     const list = visibleCards();
     if (!list.length) return;
     const card = list[Math.floor(Math.random() * list.length)];
+    page = Math.floor(list.indexOf(card) / GAL_PER_PAGE) + 1;
+    renderPage();
     card.scrollIntoView({ block: 'center', behavior: 'smooth' });
     analyzeUrl(infoFromCard(card), card);
   });

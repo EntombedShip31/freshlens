@@ -24,7 +24,7 @@ import urllib.request
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from flask import (Flask, abort, flash, jsonify, redirect, render_template,
                    request, send_file, session, url_for)
@@ -702,19 +702,49 @@ def new_batch():
     return redirect(url_for("upload_page", batch=batch.id))
 
 
+RECORDS_PER_PAGE = 15
+
+
+def _pager_numbers(page: int, pages: int) -> list:
+    if pages <= 7:
+        return list(range(1, pages + 1))
+    nums = {1, pages, page - 1, page, page + 1}
+    if page <= 4:
+        nums.update((2, 3, 4, 5))
+    if page >= pages - 3:
+        nums.update((pages - 4, pages - 3, pages - 2, pages - 1))
+    out, prev = [], None
+    for n in sorted(x for x in nums if 1 <= x <= pages):
+        if prev is not None and n - prev > 1:
+            out.append(None)
+        out.append(n)
+        prev = n
+    return out
+
+
 @app.route("/records")
 @login_required
 def records_page():
     q = filter_records(Record.query)
-    rows = q.order_by(Record.created_at.desc()).limit(300).all()
+    total = q.count()
+    pages = max(1, (total + RECORDS_PER_PAGE - 1) // RECORDS_PER_PAGE)
+    page = request.args.get("page", 1, type=int) or 1
+    page = min(max(page, 1), pages)
+    rows = (q.order_by(Record.created_at.desc())
+            .offset((page - 1) * RECORDS_PER_PAGE)
+            .limit(RECORDS_PER_PAGE).all())
     foods = [(r[0], FOOD_CN.get(r[0], r[0])) for r in
              db.session.query(Record.food).distinct().order_by(Record.food)]
     counts = {
-        "total": q.count(),
+        "total": total,
         "fail": filter_records(Record.query).filter(Record.status == "不合格").count(),
         "pending": filter_records(Record.query).filter(Record.status == "待复核").count(),
     }
-    return render_template("records.html", rows=rows, foods=foods, counts=counts, args=request.args)
+    filter_qs = urlencode({k: request.args.get(k) for k in ("food", "status", "start", "end")
+                           if request.args.get(k)})
+    return render_template("records.html", rows=rows, foods=foods, counts=counts,
+                           args=request.args, page=page, pages=pages, per_page=RECORDS_PER_PAGE,
+                           pager=_pager_numbers(page, pages), filter_qs=filter_qs)
 
 
 @app.route("/records.csv")
