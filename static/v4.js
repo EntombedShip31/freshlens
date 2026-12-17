@@ -23,26 +23,28 @@
   }
 
   /* ---------- 卡片 3D 倾斜 ---------- */
-  if (fine && !reduce) {
-    document.querySelectorAll('[data-tilt]').forEach(function (el) {
-      var max = parseFloat(el.dataset.tilt) || 7;
-      el.addEventListener('pointermove', function (e) {
-        var r = el.getBoundingClientRect();
-        var px = (e.clientX - r.left) / r.width - 0.5;
-        var py = (e.clientY - r.top) / r.height - 0.5;
-        el.style.setProperty('--rx', (-py * max).toFixed(2) + 'deg');
-        el.style.setProperty('--ry', (px * max).toFixed(2) + 'deg');
-        el.style.setProperty('--mx', ((px + 0.5) * 100).toFixed(1) + '%');
-        el.style.setProperty('--my', ((py + 0.5) * 100).toFixed(1) + '%');
-        el.classList.add('tilting');
-      });
-      el.addEventListener('pointerleave', function () {
-        el.style.setProperty('--rx', '0deg');
-        el.style.setProperty('--ry', '0deg');
-        el.classList.remove('tilting');
-      });
+  function bindTilt(el) {
+    if (!fine || reduce || !el || el.dataset.tiltBound) return;
+    el.dataset.tiltBound = '1';
+    var max = parseFloat(el.dataset.tilt) || 7;
+    el.addEventListener('pointermove', function (e) {
+      var r = el.getBoundingClientRect();
+      var px = (e.clientX - r.left) / r.width - 0.5;
+      var py = (e.clientY - r.top) / r.height - 0.5;
+      el.style.setProperty('--rx', (-py * max).toFixed(2) + 'deg');
+      el.style.setProperty('--ry', (px * max).toFixed(2) + 'deg');
+      el.style.setProperty('--mx', ((px + 0.5) * 100).toFixed(1) + '%');
+      el.style.setProperty('--my', ((py + 0.5) * 100).toFixed(1) + '%');
+      el.classList.add('tilting');
+    });
+    el.addEventListener('pointerleave', function () {
+      el.style.setProperty('--rx', '0deg');
+      el.style.setProperty('--ry', '0deg');
+      el.classList.remove('tilting');
     });
   }
+  window.v4BindTilt = bindTilt;
+  document.querySelectorAll('[data-tilt]').forEach(bindTilt);
 
   /* ---------- 首页 3D 食材转盘 ---------- */
   var stall = document.getElementById('stall');

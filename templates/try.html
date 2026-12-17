@@ -27,23 +27,14 @@
       {% if samples %}
       <div class="sample-strip">
         <div class="sample-head">
-          <b>或者挑一张样张</b>
+          <b>或者从 {{ samples|length }} 张样张里挑一张</b>
           <a href="{{ url_for('gallery_page') }}">打开样张库 →</a>
         </div>
-        <div class="sample-row" id="sampleRow">
-          {% for s in samples %}
-          <button type="button" class="sample-thumb" draggable="true"
-                  data-url="{{ url_for('static', filename=s.rel) }}"
-                  data-name="{{ s.name }}"
-                  data-cls="{{ s.cls }}"
-                  data-food="{{ s.food }}"
-                  data-state="{{ s.state }}"
-                  title="{{ s.food | foodcn }} · {{ '新鲜' if s.state == 'fresh' else '变质' }} 样张">
-            <img src="{{ url_for('static', filename=s.rel) }}" alt="{{ s.food | foodcn }}·{{ '新鲜' if s.state == 'fresh' else '变质' }}" loading="lazy">
-          </button>
-          {% endfor %}
+        <div class="sample-marquee" id="sampleMarquee" aria-label="样张自动横向滚动，鼠标悬停暂停">
+          <div class="marquee-row"><div class="marquee-track" id="sampleTrackA"></div></div>
+          <div class="marquee-row marquee-row-rev"><div class="marquee-track" id="sampleTrackB"></div></div>
         </div>
-        <p class="sample-note">样张来自独立测试集，每张都有真实标注，结果出来后可以和标注对一对。</p>
+        <p class="sample-note">全部样张来自独立测试集，每张都有真实标注；悬停暂停，点一张或直接拖进左侧检测框。</p>
       </div>
       {% endif %}
     </section>
@@ -65,6 +56,10 @@
 
 {% block scripts %}
 <script>window.SH_FOOD_CN = {{ food_map | tojson }};</script>
+<script>
+window.SH_SAMPLES = {{ samples | tojson }};
+window.SH_STATIC = {{ url_for('static', filename='') | tojson }};
+</script>
 <script src="{{ url_for('static', filename='detect.js') }}"></script>
 <script>
 (function () {
@@ -74,7 +69,7 @@
   const fileName = document.getElementById('fileName');
   const empty = document.getElementById('empty');
   const resultBox = document.getElementById('result');
-  const sampleRow = document.getElementById('sampleRow');
+  const marquee = document.getElementById('sampleMarquee');
   let busy = false;
   let currentThumb = null;
 
@@ -168,15 +163,44 @@
     }
   });
 
-  /* ---------- 页面内样张条 ---------- */
-  if (sampleRow) {
-    sampleRow.addEventListener('click', e => {
+  /* ---------- 页面内样张跑马灯：全部样张随机、两行反向缓慢滚动 ---------- */
+  if (marquee && window.SH_SAMPLES && window.SH_SAMPLES.length) {
+    const samples = window.SH_SAMPLES.slice();
+    for (let i = samples.length - 1; i > 0; i--) {           // 每次打开都重新随机打乱
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = samples[i]; samples[i] = samples[j]; samples[j] = tmp;
+    }
+    const CN = window.SH_FOOD_CN || {};
+    const STATIC_BASE = window.SH_STATIC || '/static/';
+    const escAttr = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function thumbHtml(s) {
+      const url = STATIC_BASE + s.rel;
+      const label = (CN[s.food] || s.food) + '·' + (s.state === 'fresh' ? '新鲜' : '变质');
+      return '<button type="button" class="sample-thumb" draggable="true"' +
+        ' data-url="' + escAttr(url) + '" data-name="' + escAttr(s.name) + '" data-cls="' + escAttr(s.cls) + '"' +
+        ' data-food="' + escAttr(s.food) + '" data-state="' + escAttr(s.state) + '"' +
+        ' title="' + escAttr(label) + ' 样张">' +
+        '<img src="' + escAttr(url) + '" alt="' + escAttr(label) + '" loading="lazy" decoding="async"></button>';
+    }
+    function fillTrack(track, arr) {
+      if (!track || !arr.length) return;
+      const html = arr.map(thumbHtml).join('');
+      // 轨道放两份相同内容，平移 -50% 实现无缝循环
+      track.innerHTML = '<div class="marquee-set">' + html + '</div><div class="marquee-set">' + html + '</div>';
+      const halfPx = arr.length * 90;                         // 每张 80px + 间距 10px
+      track.style.animationDuration = Math.max(70, Math.round(halfPx / 52)) + 's';   // 约 52px/s 缓慢移动
+    }
+    const half = Math.ceil(samples.length / 2);
+    fillTrack(document.getElementById('sampleTrackA'), samples.slice(0, half));
+    fillTrack(document.getElementById('sampleTrackB'), samples.slice(half));
+
+    marquee.addEventListener('click', e => {
       const btn = e.target.closest('.sample-thumb');
       if (!btn) return;
       runUrl(btn.dataset.url, btn.dataset.name,
         { cls: btn.dataset.cls, food: btn.dataset.food, state: btn.dataset.state }, btn);
     });
-    sampleRow.addEventListener('dragstart', e => {
+    marquee.addEventListener('dragstart', e => {
       const btn = e.target.closest('.sample-thumb');
       if (!btn) return;
       const payload = JSON.stringify({

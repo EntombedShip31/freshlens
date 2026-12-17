@@ -2,14 +2,42 @@
 {% block title %}统计看板 · 食安慧眼{% endblock %}
 {% block body %}
 <div class="app-page stats-page">
-  <header class="page4-head"><div><h1>质量看板</h1><p>把每天的检测结果汇总成清晰的质量视图，帮助发现变化、关注异常、安排复核。</p></div><img class="page4-figure" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt=""></header>
+  <header class="stats-hero">
+    <div class="stats-hero-copy">
+      <h1>质量看板</h1>
+      <p>把每天的检测结果汇总成清晰的质量视图，帮助发现变化、关注异常、安排复核。</p>
+      <div class="stats-hero-tags">
+        <span id="statsUpdated"><i></i>数据实时汇总</span>
+        <span>近 14 天趋势</span>
+        <span>品类 · 供应商拆解</span>
+      </div>
+    </div>
+    <div class="stats3d" aria-hidden="true">
+      <div class="s3d-halo"></div>
+      <div class="s3d-ring">
+        <figure class="s3d-fruit" style="--i:0"><img src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt=""></figure>
+        <figure class="s3d-fruit" style="--i:1"><img src="{{ url_for('static', filename='img/produce/orange.webp') }}" alt=""></figure>
+        <figure class="s3d-fruit" style="--i:2"><img src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt=""></figure>
+        <figure class="s3d-fruit" style="--i:3"><img src="{{ url_for('static', filename='img/produce/banana.webp') }}" alt=""></figure>
+        <figure class="s3d-fruit" style="--i:4"><img src="{{ url_for('static', filename='img/produce/tomato.webp') }}" alt=""></figure>
+        <figure class="s3d-fruit" style="--i:5"><img src="{{ url_for('static', filename='img/produce/potato.webp') }}" alt=""></figure>
+      </div>
+      <div class="s3d-core">
+        <img class="s3d-emblem" src="{{ url_for('static', filename='img/stats-logo.svg') }}" alt="">
+      </div>
+      <span class="s3d-chip c1">实时汇总</span>
+      <span class="s3d-chip c2">Grad-CAM 复核</span>
+      <span class="s3d-chip c3">14 天趋势</span>
+    </div>
+  </header>
+
   <div class="section-heading"><div><h2>质量数据总览</h2></div><a class="section-link" href="{{ url_for('records_page') }}">查看检测台账 <span>→</span></a></div>
   <div class="chips dashboard-summary" id="summary"><div class="chip"><span class="metric-icon">◌</span><b>—</b><span>汇总加载中</span><small>正在同步检测数据</small></div></div>
   <div class="grid-2 dashboard-grid">
-    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">⌁</span><div><h3>检测量与异常变化</h3><small>近 14 天 · 每日检测与不合格记录</small></div></div><div id="c1" class="chart"></div></div>
-    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">◔</span><div><h3>检测状态分布</h3><small>已记录结果按状态分类</small></div></div><div id="c2" class="chart"></div></div>
-    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">✳</span><div><h3>食材类别质量观察</h3><small>各食材记录中的不合格占比</small></div></div><div id="c3" class="chart"></div></div>
-    <div class="card chart-card"><div class="chart-heading"><span class="chart-icon">⌖</span><div><h3>供应来源质量观察</h3><small>按供应商汇总的不合格占比</small></div></div><div id="c4" class="chart"></div></div>
+    <div class="card chart-card cc1 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon">⌁</span><div><h3>检测量与异常变化</h3><small>近 14 天 · 每日检测与不合格记录</small></div></div><div id="c1" class="chart"></div></div>
+    <div class="card chart-card cc2 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon">◔</span><div><h3>检测状态分布</h3><small>已记录结果按状态分类</small></div></div><div id="c2" class="chart"></div></div>
+    <div class="card chart-card cc3 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon">✳</span><div><h3>食材类别质量观察</h3><small>各食材记录中的不合格占比</small></div></div><div id="c3" class="chart"></div></div>
+    <div class="card chart-card cc4 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon">⌖</span><div><h3>供应来源质量观察</h3><small>按供应商汇总的不合格占比</small></div></div><div id="c4" class="chart"></div></div>
   </div>
   <div class="analytics-footnote"><span class="footnote-mark">i</span><span><b>读数说明</b> 看板按已写入台账的数据统计；占比受各品类与供应商样本量影响，建议结合记录明细共同判断。</span><a href="{{ url_for('records_page') }}">查看明细 →</a></div>
 </div>
@@ -19,6 +47,7 @@
 <script>
 const CHARTS = ['c1', 'c2', 'c3', 'c4'];
 let LAST = null;
+const REDUCE = (() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 
 function tokens() {
   const light = document.documentElement.dataset.theme === 'light';
@@ -41,6 +70,18 @@ const ICON = {
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.2v5.1l3.3 2"/></svg>'
 };
 
+function countUp(el, target) {
+  if (!el) return;
+  if (REDUCE || !target) { el.textContent = String(target || 0); return; }
+  const t0 = performance.now(), dur = 950;
+  function tick(now) {
+    const p = Math.min(1, (now - t0) / dur);
+    el.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 3))));
+    if (p < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
 function draw(d) {
   const T = tokens();
   CHARTS.forEach(id => { const el = document.getElementById(id); const i = echarts.getInstanceByDom(el); if (i) i.dispose(); });
@@ -59,27 +100,38 @@ function draw(d) {
       textStyle:{ color:T.ink, fontSize:15 }, axisPointer:{ lineStyle:{ color:T.lime, opacity:.4 } } }
   };
   const grad = (a, b) => new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset:0, color:a}, {offset:1, color:b}]);
+  const ANIM = REDUCE ? { animation: false } : { animationDuration: 950, animationEasing: 'cubicOut' };
 
   echarts.init(document.getElementById('c1')).setOption({
-    ...BASE,
+    ...BASE, ...ANIM,
     legend:{ top:6, right:8, itemWidth:14, itemHeight:8, textStyle:{ color:T.dim, fontSize:14 } },
     xAxis:{ type:'category', data:d.trend.days.map(x => x.slice(5)), ...AXIS },
     yAxis:{ type:'value', minInterval:1, ...AXIS },
     series:[
       { name:'检测量', type:'bar', barWidth:'46%', data:d.trend.total,
-        itemStyle:{ borderRadius:[4,4,0,0], color:grad(T.lime + 'E6', T.lime + '40') } },
-      { name:'不合格', type:'line', data:d.trend.fail, smooth:true, symbol:'circle', symbolSize:6,
-        lineStyle:{ width:2, color:T.red }, itemStyle:{ color:T.red } }
+        itemStyle:{ borderRadius:[6,6,2,2], color:grad(T.lime + 'F2', T.lime + '44') },
+        emphasis:{ itemStyle:{ color:grad(T.lime, T.lime + '99') } } },
+      { name:'不合格', type:'line', data:d.trend.fail, smooth:true, symbol:'circle', symbolSize:8,
+        lineStyle:{ width:3, color:T.red, shadowColor:T.red + '55', shadowBlur:10, shadowOffsetY:4 },
+        itemStyle:{ color:T.red, borderColor:T.panel, borderWidth:2 },
+        areaStyle:{ color:grad(T.red + '33', T.red + '00') } }
     ]
   });
 
+  const total = d.status.reduce((a, s) => a + (Number(s.value) || 0), 0);
   echarts.init(document.getElementById('c2')).setOption({
-    ...BASE,
+    ...BASE, ...ANIM,
+    title:{
+      text: String(total), subtext: '总检测', left:'center', top:'35%',
+      textStyle:{ color:T.ink, fontSize:32, fontWeight:700 },
+      subtextStyle:{ color:T.dim, fontSize:13 }
+    },
     color:[T.lime, T.red, T.amber],
     legend:{ bottom:2, left:'center', itemWidth:12, itemHeight:12, textStyle:{ color:T.dim, fontSize:14 } },
-    series:[{ type:'pie', radius:['44%','66%'], center:['50%','48%'],
-      data:d.status.map(s => ({ ...s, itemStyle:{ color: ({'合格':T.lime,'不合格':T.red,'待复核':T.amber})[s.name] || T.mint } })),
-      itemStyle:{ borderColor:T.panel, borderWidth:3 },
+    series:[{ type:'pie', radius:['48%','70%'], center:['50%','45%'], padAngle:2,
+      data:d.status.map(s => ({ ...s, itemStyle:{ color: ({'合格':T.lime,'不合格':T.red,'待复核':T.amber})[s.name] || T.mint, borderRadius:8 } })),
+      itemStyle:{ borderColor:T.panel, borderWidth:2 },
+      emphasis:{ scale:true, scaleSize:7 },
       label:{ color:T.ink, fontSize:15, formatter:'{b} {d}%' },
       labelLine:{ length:8, length2:10, lineStyle:{ color:T.split } } }]
   });
@@ -87,24 +139,28 @@ function draw(d) {
   const foods = d.food.map(x => x.food_cn || x.food);
   const frate = d.food.map(x => x.total ? +(x.fail / x.total * 100).toFixed(1) : 0);
   echarts.init(document.getElementById('c3')).setOption({
-    ...BASE,
+    ...BASE, ...ANIM,
     grid:{ left:58, right:24, top:36, bottom:46 },
     xAxis:{ type:'category', data:foods, ...AXIS },
     yAxis:{ type:'value', name:'不合格率 %', nameTextStyle:{color:T.dim}, max:100, ...AXIS },
-    series:[{ type:'bar', barWidth:'42%', data:frate,
-      itemStyle:{ borderRadius:[4,4,0,0], color:grad(T.red + 'D9', T.red + '33') },
+    series:[{ type:'bar', barWidth:'42%', data:frate, showBackground:true,
+      backgroundStyle:{ color:T.split, borderRadius:6 },
+      itemStyle:{ borderRadius:[6,6,0,0], color:grad(T.red + 'E6', T.red + '33') },
+      emphasis:{ itemStyle:{ color:grad(T.red, T.red + '66') } },
       label:{ show:true, position:'top', color:T.red, fontSize:14, formatter:'{c}%' } }]
   });
 
   const sup = d.supplier.map(x => x.supplier);
   const srate = d.supplier.map(x => x.total ? +(x.fail / x.total * 100).toFixed(1) : 0);
   echarts.init(document.getElementById('c4')).setOption({
-    ...BASE,
+    ...BASE, ...ANIM,
     grid:{ left:58, right:24, top:36, bottom:60 },
     xAxis:{ type:'category', data:sup, ...AXIS, axisLabel:{ color:T.dim, fontSize:14, rotate:18 } },
     yAxis:{ type:'value', name:'不合格率 %', nameTextStyle:{color:T.dim}, max:100, ...AXIS },
-    series:[{ type:'bar', barWidth:'42%', data:srate,
-      itemStyle:{ borderRadius:[4,4,0,0], color:grad(T.mint + 'D9', T.mint + '33') },
+    series:[{ type:'bar', barWidth:'42%', data:srate, showBackground:true,
+      backgroundStyle:{ color:T.split, borderRadius:6 },
+      itemStyle:{ borderRadius:[6,6,0,0], color:grad(T.mint + 'E6', T.mint + '33') },
+      emphasis:{ itemStyle:{ color:grad(T.mint, T.mint + '66') } },
       label:{ show:true, position:'top', color:T.mint, fontSize:14, formatter:'{c}%' } }]
   });
 }
@@ -112,11 +168,22 @@ function draw(d) {
 fetch('/api/stats').then(r => r.json()).then(d => {
   LAST = d;
   const s = d.summary;
-  document.getElementById('summary').innerHTML = `
-    <div class="chip"><span class="metric-icon">${ICON.list}</span><b>${s.total||0}</b><span>总检测</span><small>已写入台账的检测记录</small></div>
-    <div class="chip ok"><span class="metric-icon">${ICON.check}</span><b>${s['合格']||0}</b><span>合格</span><small>模型判断为新鲜的记录</small></div>
-    <div class="chip bad"><span class="metric-icon">${ICON.alert}</span><b>${s['不合格']||0}</b><span>不合格</span><small>建议结合规范处理</small></div>
-    <div class="chip warn"><span class="metric-icon">${ICON.clock}</span><b>${s['待复核']||0}</b><span>待复核</span><small>需要人工进一步确认</small></div>`;
+  const cards = [
+    { cls: '',     icon: ICON.list,  val: s.total || 0,     name: '总检测', small: '已写入台账的检测记录' },
+    { cls: 'ok',   icon: ICON.check, val: s['合格'] || 0,   name: '合格',   small: '模型判断为新鲜的记录' },
+    { cls: 'bad',  icon: ICON.alert, val: s['不合格'] || 0, name: '不合格', small: '建议结合规范处理' },
+    { cls: 'warn', icon: ICON.clock, val: s['待复核'] || 0, name: '待复核', small: '需要人工进一步确认' }
+  ];
+  const box = document.getElementById('summary');
+  box.innerHTML = cards.map(c =>
+    `<div class="chip v4-tilt ${c.cls}" data-tilt="9"><span class="metric-icon">${c.icon}</span><b>0</b><span>${c.name}</span><small>${c.small}</small></div>`
+  ).join('');
+  box.querySelectorAll('.chip').forEach((el, i) => {
+    if (window.v4BindTilt) window.v4BindTilt(el);
+    countUp(el.querySelector('b'), cards[i].val);
+  });
+  const upd = document.getElementById('statsUpdated');
+  if (upd) upd.innerHTML = '<i></i>已更新 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
   draw(d);
 }).catch(() => {
   document.getElementById('summary').innerHTML = '<div class="alert">暂时无法加载统计数据，请刷新页面后重试。</div>';

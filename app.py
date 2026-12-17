@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import io
 import os
+import random
 import re
 import uuid
 from datetime import date, datetime, timedelta
@@ -284,10 +285,8 @@ def upload_page():
 @app.route("/try")
 @login_required
 def try_page():
-    samples = []
-    for it in gallery_items():
-        if it["food"] not in [s["food"] for s in samples]:
-            samples.append(it)
+    samples = gallery_items()
+    random.shuffle(samples)
     return render_template(
         "try.html",
         food_map=FOOD_CN,

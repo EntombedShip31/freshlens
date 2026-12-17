@@ -57,21 +57,41 @@
 </main>
 
 <footer class="v3-foot">
+  <div class="v3-foot-glow" aria-hidden="true"></div>
   <div class="v3-foot-in">
-    <div>
-      <div class="v3-foot-brand"><img class="v3-foot-logo" src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="24" height="24"><span>食安慧眼</span></div>
-      <p class="v3-foot-note">面向食堂收货与日常巡检的食材新鲜度辅助判断工具。识别结果仅供参考，食材验收仍需结合现场观察与食品安全规范。</p>
+    <div class="foot-brand">
+      <a class="v3-foot-brand" href="{{ url_for('upload_page') }}">
+        <img class="v3-foot-logo" src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="30" height="30"><span>食安慧眼</span>
+      </a>
+      <p class="v3-foot-note">面向食堂收货与日常巡检的食材新鲜度辅助判断工具。拍一张照片，几毫秒内给出品类、新鲜度与模型关注区域，结果自动写入到货批次台账。</p>
+      <div class="foot-tags"><span>ONNX Runtime</span><span>MobileNetV3-Small</span><span>Grad-CAM</span><span>本地推理</span></div>
     </div>
-    <div class="v3-foot-meta">
-      课程设计 · 2026
-      <div class="v3-foot-links">
-        <a href="{{ url_for('upload_page') }}">批次检测</a>
-        <a href="{{ url_for('try_page') }}">单图检测</a>
-        <a href="{{ url_for('gallery_page') }}">样张库</a>
-        <a href="{{ url_for('records_page') }}">台账</a>
-        <a href="{{ url_for('stats_page') }}">看板</a>
-        <a href="{{ url_for('model_page') }}">模型</a>
+    <div class="foot-col">
+      <h4>检测</h4>
+      <a href="{{ url_for('upload_page') }}">批次检测</a>
+      <a href="{{ url_for('try_page') }}">单图检测</a>
+      <a href="{{ url_for('gallery_page') }}">样张库</a>
+    </div>
+    <div class="foot-col">
+      <h4>数据</h4>
+      <a href="{{ url_for('records_page') }}">检测台账</a>
+      <a href="{{ url_for('stats_page') }}">质量看板</a>
+      <a href="{{ url_for('model_page') }}">模型说明</a>
+    </div>
+    <div class="foot-qr">
+      <div class="foot-qr-box"><img src="{{ url_for('static', filename='img/site-qr.png') }}" alt="扫码访问食安慧眼" width="132" height="132" loading="lazy"></div>
+      <div class="foot-qr-copy">
+        <b>扫码在手机上打开</b>
+        <span>手机拍下水果，立刻看新鲜度</span>
+        <em>freshlens.therecall.xyz</em>
       </div>
+    </div>
+  </div>
+  <div class="v3-foot-bar">
+    <div class="v3-foot-bar-in">
+      <span>© 2026 食安慧眼 · 课程设计作品</span>
+      <span class="foot-bar-meta">识别结果仅供参考，食材验收仍需结合现场观察与食品安全规范</span>
+      <span class="foot-bar-links"><a href="https://github.com/EntombedShip31/freshlens" target="_blank" rel="noopener">GitHub</a><i>·</i><a href="https://freshlens.therecall.xyz">freshlens.therecall.xyz</a></span>
     </div>
   </div>
 </footer>
