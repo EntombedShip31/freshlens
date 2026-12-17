@@ -21,8 +21,8 @@
 .batches-count { font-size: 14px; color: var(--muted, #6e6e73); }
 .batches-card { padding: 0; overflow: hidden; margin-bottom: 26px; }
 .batches-table-wrap { overflow-x: auto; }
-.batches-table { width: 100%; border-collapse: collapse; }
-.batches-table th, .batches-table td { padding: 14px 16px; text-align: left; vertical-align: middle; }
+.batches-table { width: 100%; border-collapse: collapse; min-width: 760px; }
+.batches-table th, .batches-table td { padding: 14px 16px; text-align: left; vertical-align: middle; white-space: nowrap; }
 .batches-table td .badge { margin-right: 4px; white-space: nowrap; }
 .batches-create { padding: 24px; }
 .batches-create h3 { margin: 0 0 16px; }
@@ -42,9 +42,12 @@
 @media (max-width: 768px) {
   .records-card { padding: 16px 0 0; }
   .records-table-wrap { overflow: visible; }
-  .records-table, .records-table tbody, .records-table tr, .records-table td { display: block; width: 100%; }
+  .records-table, .records-table tbody, .records-table td { display: block; width: 100%; }
+  .records-table { min-width: 0 !important; }
+  .records-table tbody tr:hover td { background: transparent; }
   .records-table thead { display: none; }
   .records-table tr {
+    display: block; width: auto;
     border: 1px solid var(--line, rgba(0, 0, 0, .12));
     border-radius: 14px;
     margin: 0 12px 14px;
@@ -54,6 +57,7 @@
   .records-table td {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     height: auto !important; padding: 7px 0 !important; border: 0 !important; text-align: right;
+    white-space: normal !important;
   }
   .records-table td::before {
     content: attr(data-label);
@@ -61,6 +65,7 @@
     text-align: left;
   }
   .records-table td > * { max-width: 68%; }
+  .records-table td .thumb-link { width: 56px; height: 56px; }
   .records-table td .thumb { width: 56px; height: 56px; }
   .records-table td.review-cell { flex-wrap: wrap; justify-content: flex-start; }
   .records-table td.review-cell::before { flex-basis: 100%; margin-bottom: 4px; }
@@ -70,6 +75,11 @@
   .records-table .review-form, .records-table .review-done { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .records-table .review-done form { display: inline-flex; }
   .records-pager { flex-wrap: wrap; gap: 10px; }
+
+  /* 看板装饰光晕与首页装饰在窄屏裁切，避免横向溢出 */
+  .stats-hero { overflow: hidden; }
+  .stats-hero::before { left: 0; top: 0; width: 100%; height: 100%; }
+  .hero4-aura { max-width: 100%; }
 }
 
 /* 复核已确认块 + 撤销按钮 */
