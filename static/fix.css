@@ -200,7 +200,7 @@ body.nav-mega-open .v3-nav-scrim { opacity: 1; visibility: visible; pointer-even
 .v3-nav .v3-mega-item span { display: block; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
 .v3-nav .v3-mega-item:hover { background: transparent; color: var(--accent); filter: none; }
 .v3-nav .v3-mega-item:hover span { color: var(--muted); }
-.v3-nav .v3-mega-item.on b { color: var(--accent); }
+.v3-nav .v3-mega-item:focus-visible { outline: none; }
 
 /* 窄屏：导航保持横向滑动（胶囊样式），下拉面板改为单列；触发按钮沿用普通导航字号 */
 @media (max-width: 980px) {

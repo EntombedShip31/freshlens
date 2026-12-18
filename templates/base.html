@@ -55,16 +55,16 @@
         </button>
         <div class="v3-mega" id="manageMenu">
           <div class="v3-mega-in">
-            <a class="v3-mega-item {% if request.endpoint == 'manage.suppliers_page' %}on{% endif %}" href="{{ url_for('manage.suppliers_page') }}">
+            <a class="v3-mega-item" href="{{ url_for('manage.suppliers_page') }}">
               <b>供应商管理</b><span>维护供货单位档案，按供应商定位质量波动</span>
             </a>
-            <a class="v3-mega-item {% if request.endpoint == 'manage.categories_page' %}on{% endif %}" href="{{ url_for('manage.categories_page') }}">
+            <a class="v3-mega-item" href="{{ url_for('manage.categories_page') }}">
               <b>食材分类</b><span>维护食材品类字典，统一台账与看板口径</span>
             </a>
-            <a class="v3-mega-item {% if request.endpoint == 'manage.accounts_page' %}on{% endif %}" href="{{ url_for('manage.accounts_page') }}">
+            <a class="v3-mega-item" href="{{ url_for('manage.accounts_page') }}">
               <b>系统账号</b><span>查看登录账号与角色，清理不再使用的账号</span>
             </a>
-            <a class="v3-mega-item {% if request.endpoint == 'model_page' %}on{% endif %}" href="{{ url_for('model_page') }}">
+            <a class="v3-mega-item" href="{{ url_for('model_page') }}">
               <b>模型</b><span>了解模型结构、数据集与新鲜度判断原理</span>
             </a>
           </div>
