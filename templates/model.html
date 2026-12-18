@@ -76,15 +76,48 @@
     </div>
 
     <div class="v3-card" style="padding:8px 4px" data-reveal>
-      <div class="table-scroll wide"><table class="v3-table">
+      <div class="table-scroll wide"><table class="v3-table model-compare-table">
         <thead>
           <tr><th>模型</th><th>准确率</th><th>宏平均 F1</th><th>参数量</th><th>体积</th><th>单张推理</th></tr>
         </thead>
         <tbody>
-          <tr><td>ResNet18（迁移学习）</td><td class="num">97.31%</td><td class="num">0.9748</td><td class="num">11.2 M</td><td class="num">42.7 MB</td><td class="num">3.99 ms</td></tr>
-          <tr><td><b>MobileNetV3-Small（部署模型）</b></td><td class="num">95.74%</td><td class="num">0.9600</td><td class="num">1.5 M</td><td class="num">6.0 MB</td><td class="num">4.98 ms</td></tr>
-          <tr><td>随机森林</td><td class="num">84.75%</td><td class="num">0.8539</td><td class="num">—</td><td class="num">—</td><td class="num">13.63 ms</td></tr>
-          <tr><td>SVM（RBF 核）</td><td class="num">83.41%</td><td class="num">0.8479</td><td class="num">—</td><td class="num">—</td><td class="num">0.86 ms</td></tr>
+          {# 每个模型名左侧配一张结构示意图或官方标识，方便直接认出模型特征 #}
+          <tr>
+            <td>
+              <div class="model-name">
+                <img class="model-thumb" src="{{ url_for('static', filename='img/models/resnet18.jpg') }}" alt="ResNet18 残差网络结构示意图" loading="lazy" decoding="async">
+                <div><b>ResNet18</b><small>迁移学习 · 残差网络</small></div>
+              </div>
+            </td>
+            <td class="num">97.31%</td><td class="num">0.9748</td><td class="num">11.2 M</td><td class="num">42.7 MB</td><td class="num">3.99 ms</td>
+          </tr>
+          <tr>
+            <td>
+              <div class="model-name">
+                <img class="model-thumb" src="{{ url_for('static', filename='img/models/mobilenetv3.jpg') }}" alt="MobileNetV3-Small 轻量卷积网络结构示意图" loading="lazy" decoding="async">
+                <div><b>MobileNetV3-Small</b><small>部署模型 · 轻量卷积网络</small></div>
+              </div>
+            </td>
+            <td class="num">95.74%</td><td class="num">0.9600</td><td class="num">1.5 M</td><td class="num">6.0 MB</td><td class="num">4.98 ms</td>
+          </tr>
+          <tr>
+            <td>
+              <div class="model-name">
+                <img class="model-thumb" src="{{ url_for('static', filename='img/models/random-forest.jpg') }}" alt="随机森林多棵决策树投票示意图" loading="lazy" decoding="async">
+                <div><b>随机森林</b><small>传统机器学习 · 集成树</small></div>
+              </div>
+            </td>
+            <td class="num">84.75%</td><td class="num">0.8539</td><td class="num">—</td><td class="num">—</td><td class="num">13.63 ms</td>
+          </tr>
+          <tr>
+            <td>
+              <div class="model-name">
+                <img class="model-thumb" src="{{ url_for('static', filename='img/models/svm-rbf.jpg') }}" alt="scikit-learn 官方示例：RBF 核 SVM 决策边界" loading="lazy" decoding="async">
+                <div><b>SVM（RBF 核）</b><small>传统机器学习 · 核方法</small></div>
+              </div>
+            </td>
+            <td class="num">83.41%</td><td class="num">0.8479</td><td class="num">—</td><td class="num">—</td><td class="num">0.86 ms</td>
+          </tr>
         </tbody>
       </table></div>
       <p style="font-size:13.5px;line-height:1.75;color:var(--dim);margin:14px 12px 8px">深度模型为 ONNX Runtime CPU 推理；传统模型为 scikit-learn 预测调用，耗时不含特征提取环节。</p>
@@ -102,6 +135,51 @@
         <p style="font-size:16.5px;line-height:1.78;margin:0">随机森林与 RBF-SVM 在同样的图像上只能到 84% 左右，主要错在光照变化与同色系果蔬的混淆。卷积网络靠预训练学到的纹理先验，才把差距拉开。</p>
       </div>
     </div>
+  </section>
+
+  {# ---------- 三（续）、名词图解：给页面中的专有名词配官方示意图或标识 ---------- #}
+  <section class="v3-sec" id="glossary" style="padding-top:64px">
+    <div class="v3-sec-head">
+      <div>
+        <h2>名词图解</h2>
+        <p>页面里出现的工具和技术名词，各配一张官方示意图或标识，对照着看更直观。</p>
+      </div>
+    </div>
+
+    {# 6 张卡片：上面放图，下面放一句解释；窄屏自动变成两列或单列 #}
+    <div class="glossary-grid" data-reveal>
+      <article class="glossary-card">
+        <div class="glossary-pic"><img src="{{ url_for('static', filename='img/models/onnx.jpg') }}" alt="ONNX 官方标识" loading="lazy" decoding="async"></div>
+        <h4>ONNX Runtime</h4>
+        <p>开放神经网络交换格式的推理引擎。PyTorch 训练完导出为 .onnx，由它在普通 CPU 上直接运行，不再依赖训练框架。</p>
+      </article>
+      <article class="glossary-card">
+        <div class="glossary-pic"><img src="{{ url_for('static', filename='img/models/grad-cam.jpg') }}" alt="Grad-CAM 原理示意图" loading="lazy" decoding="async"></div>
+        <h4>Grad-CAM</h4>
+        <p>梯度加权类激活映射。用类别得分对特征图的梯度加权生成热力图，看模型判断时重点关注画面哪一块区域。</p>
+      </article>
+      <article class="glossary-card">
+        <div class="glossary-pic"><img src="{{ url_for('static', filename='img/models/tsne.jpg') }}" alt="t-SNE 高维特征降维到二维散点图示意图" loading="lazy" decoding="async"></div>
+        <h4>t-SNE</h4>
+        <p>把高维特征压到二维平面的降维方法。这里用来把最后一层 576 维特征画成散点图，观察同类样本是否聚成一团。</p>
+      </article>
+      <article class="glossary-card">
+        <div class="glossary-pic"><img src="{{ url_for('static', filename='img/models/imagenet.jpg') }}" alt="ImageNet 官方标识" loading="lazy" decoding="async"></div>
+        <h4>ImageNet 预训练</h4>
+        <p>先在上百万张、上千类的大规模图像上训练权重，再迁移到 3003 张果蔬图上微调，让小数据集也能训练出稳定的模型。</p>
+      </article>
+      <article class="glossary-card">
+        <div class="glossary-pic"><img src="{{ url_for('static', filename='img/models/pytorch.jpg') }}" alt="PyTorch 官方标识" loading="lazy" decoding="async"></div>
+        <h4>PyTorch</h4>
+        <p>深度学习训练框架。ResNet18 与 MobileNetV3-Small 的训练、评估和 ONNX 导出都由它完成。</p>
+      </article>
+      <article class="glossary-card">
+        <div class="glossary-pic"><img src="{{ url_for('static', filename='img/models/scikit-learn.jpg') }}" alt="scikit-learn 官方标识" loading="lazy" decoding="async"></div>
+        <h4>scikit-learn</h4>
+        <p>Python 机器学习库。随机森林与 RBF 核 SVM 两个传统基线模型由它训练、预测和评估。</p>
+      </article>
+    </div>
+    <p class="glossary-tip">配图来自各模型原论文、工具官方文档与公开教学资料，仅作原理示意。</p>
   </section>
 
   {# ---------- 四、可解释性实验室（#model-lab）----------
