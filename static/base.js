@@ -249,4 +249,33 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toastEl.className = 'sh-toast'; }, 2600);
   };
+
+  /* ============================================================
+     八、质检档案下拉菜单
+     桌面端鼠标悬停由 CSS 直接展开；这里补上点击切换（触摸屏/键盘）：
+       - 点触发按钮：开/关，并同步 aria-expanded
+       - 点菜单外面或按 Esc：关闭
+     ============================================================ */
+  const navGroup = document.querySelector('[data-nav-group]');
+  if (navGroup) {
+    const trigger = navGroup.querySelector('.v3-nav-trigger');
+
+    function setMenu(open) {
+      navGroup.classList.toggle('open', open);
+      if (trigger) trigger.setAttribute('aria-expanded', String(open));
+    }
+
+    if (trigger) {
+      trigger.addEventListener('click', e => {
+        e.stopPropagation();
+        setMenu(!navGroup.classList.contains('open'));
+      });
+    }
+    document.addEventListener('click', e => {
+      if (!navGroup.contains(e.target)) setMenu(false);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') setMenu(false);
+    });
+  }
 })();

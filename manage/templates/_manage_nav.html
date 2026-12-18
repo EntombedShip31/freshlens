@@ -1,6 +1,9 @@
-<nav class="v3-nav" aria-label="质检档案分区">
-  <a href="{{ url_for('manage.suppliers_page') }}" class="{% if request.endpoint == 'manage.suppliers_page' %}on{% endif %}">供应商管理</a>
-  <a href="{{ url_for('manage.categories_page') }}" class="{% if request.endpoint == 'manage.categories_page' %}on{% endif %}">食材分类</a>
-  <a href="{{ url_for('manage.accounts_page') }}" class="{% if request.endpoint == 'manage.accounts_page' %}on{% endif %}">系统账号</a>
-</nav>
+{# 质检档案的二级导航（参考 Apple 官网 localnav：一条横线内的文字标签 + 当前项下划线） #}
+<div class="manage-subnav">
+  <nav class="manage-subnav-in" aria-label="质检档案分区">
+    <a href="{{ url_for('manage.suppliers_page') }}" class="{% if request.endpoint == 'manage.suppliers_page' %}on{% endif %}">供应商管理</a>
+    <a href="{{ url_for('manage.categories_page') }}" class="{% if request.endpoint == 'manage.categories_page' %}on{% endif %}">食材分类</a>
+    <a href="{{ url_for('manage.accounts_page') }}" class="{% if request.endpoint == 'manage.accounts_page' %}on{% endif %}">系统账号</a>
+  </nav>
+</div>
 {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="{{ 'v3-ok' if cat == 'ok' else 'v3-err' }}">{{ m }}</div>{% endfor %}{% endwith %}
