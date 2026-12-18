@@ -1,7 +1,14 @@
 {% extends "base.html" %}
 {% block title %}系统账号 · 食安慧眼{% endblock %}
 {% block body %}
-<div class="app-page">
+{# ============================================================
+   系统账号页
+   1. 顶部标题 + 二级导航
+   2. 工具条：标题、账号数量
+   3. 账号卡片墙：首字母头像、账号名、角色；当前登录账号标注，其他账号可删除
+   4. 删除确认弹窗
+   ============================================================ #}
+<div class="arc-page">
   <header class="page4-head">
     <div><h1>系统账号</h1><p>查看检测系统的登录账号与角色，删除不再使用的账号。</p></div>
     <img class="page4-figure" src="{{ url_for('static', filename='img/produce/potato.webp') }}" alt="">
@@ -9,31 +16,38 @@
 
   {% include "_manage_nav.html" %}
 
-  <div class="section-heading"><div><h2>账号列表</h2></div></div>
-
-  <section class="card">
-    <div class="records-table-wrap">
-      <table class="table records-table">
-        <thead><tr><th>ID</th><th>账号</th><th>角色</th><th>操作</th></tr></thead>
-        <tbody>
-        {% for u in users %}
-          <tr>
-            <td><span class="record-number">#{{ u.id }}</span></td>
-            <td><b>{{ u.username }}</b></td>
-            <td><span class="badge">{{ u.role }}</span></td>
-            <td><button class="mini" type="button" data-delete data-action="{{ url_for('manage.account_delete', uid=u.id) }}" data-name="{{ u.username }}">删除</button></td>
-          </tr>
-        {% else %}
-          <tr><td colspan="4" class="table-empty"><span>⌕</span><b>还没有系统账号</b><small>首次启动时会自动写入演示账号。</small></td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
+  <div class="arc-bar">
+    <div class="arc-bar-title">
+      <h2>账号列表 <span class="arc-count">共 {{ users|length }} 个账号</span></h2>
     </div>
-    <div class="table-footnote"><span>共 {{ users|length }} 个账号</span><span>当前登录账号不可删除</span></div>
-  </section>
+  </div>
 
+  <div class="arc-acc-grid">
+    {% for u in users %}
+    <article class="arc-acc">
+      <div class="arc-avatar" aria-hidden="true">{{ u.username[:1]|upper }}</div>
+      <div class="arc-acc-info">
+        <b>{{ u.username }}</b>
+        <span class="arc-role">{{ u.role }}</span>
+      </div>
+      {% if u.id == session.uid %}
+        <span class="arc-self">当前登录</span>
+      {% else %}
+        <button class="arc-btn danger" type="button" data-delete data-action="{{ url_for('manage.account_delete', uid=u.id) }}" data-name="{{ u.username }}">删除</button>
+      {% endif %}
+    </article>
+    {% else %}
+    <div class="arc-empty arc-cat-empty">
+      <span>⌕</span>
+      <b>还没有系统账号</b>
+      <small>首次启动时会自动写入演示账号。</small>
+    </div>
+    {% endfor %}
+  </div>
+
+  {# ---------- 删除账号确认弹窗 ---------- #}
   <div class="v3-mask" id="deleteDlg" role="dialog" aria-modal="true" aria-labelledby="deleteDlgTitle">
-    <div class="v3-dlg">
+    <div class="v3-dlg arc-dlg">
       <h3 id="deleteDlgTitle">确认删除账号</h3><p id="deleteText">删除后该账号将无法登录系统。</p>
       <form method="post" id="deleteForm"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><div class="row"><button type="button" class="v3-btn line" data-close>取消</button><button type="submit" class="v3-btn">确认删除</button></div></form>
     </div>

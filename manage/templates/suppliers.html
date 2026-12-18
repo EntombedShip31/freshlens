@@ -1,7 +1,14 @@
 {% extends "base.html" %}
 {% block title %}供应商管理 · 食安慧眼{% endblock %}
 {% block body %}
-<div class="app-page">
+{# ============================================================
+   供应商管理页
+   1. 顶部标题 + 二级导航
+   2. 工具条：标题、数量、新增按钮、关键词搜索
+   3. 供应商表格：名称、联系人、电话、地址、创建时间、编辑/删除
+   4. 弹出层：新增/编辑供应商、删除确认
+   ============================================================ #}
+<div class="arc-page">
   <header class="page4-head">
     <div><h1>供应商管理</h1><p>维护供货单位的基础档案，检测记录会按供应商汇总，便于定位质量波动。</p></div>
     <img class="page4-figure" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
@@ -9,64 +16,81 @@
 
   {% include "_manage_nav.html" %}
 
-  <div class="section-heading">
-    <div><h2>供应商档案</h2></div>
-    <button class="primary" type="button" data-supplier-add>新增供应商</button>
+  <div class="arc-bar">
+    <div class="arc-bar-title">
+      <h2>供应商档案 <span class="arc-count">共 {{ pager.total }} 条</span></h2>
+    </div>
+    <button class="v3-btn sm" type="button" data-supplier-add>新增供应商</button>
   </div>
 
-  <form class="filters" method="get" action="{{ url_for('manage.suppliers_page') }}">
-    <label class="filter-control"><span>关键词</span><input type="text" name="keyword" value="{{ keyword }}" placeholder="供应商 / 联系人 / 电话 / 地址"></label>
-    <button class="primary filter-submit" type="submit">查询 <span>→</span></button>
-    <a class="filter-reset" href="{{ url_for('manage.suppliers_page') }}">清除条件</a>
+  <form class="arc-search" method="get" action="{{ url_for('manage.suppliers_page') }}">
+    <input type="text" name="keyword" value="{{ keyword }}" placeholder="搜索供应商、联系人、电话或地址" aria-label="搜索供应商">
+    <button class="v3-btn sm" type="submit">查询</button>
+    {% if keyword %}<a class="arc-clear" href="{{ url_for('manage.suppliers_page') }}">清除条件</a>{% endif %}
   </form>
 
-  <section class="card">
-    <div class="records-table-wrap">
-      <table class="table records-table">
-        <thead><tr><th>ID</th><th>供应商名称</th><th>联系人</th><th>联系电话</th><th>地址</th><th>创建时间</th><th>操作</th></tr></thead>
+  <section class="arc-card">
+    <div class="arc-table-wrap">
+      <table class="arc-table">
+        <thead>
+          <tr><th>编号</th><th>供应商名称</th><th>联系人</th><th>联系电话</th><th>地址</th><th>创建时间</th><th>操作</th></tr>
+        </thead>
         <tbody>
         {% for s in pager.items %}
           <tr>
-            <td><span class="record-number">#{{ s.id }}</span></td>
-            <td><b>{{ s.name }}</b></td>
+            <td><span class="arc-id">#{{ s.id }}</span></td>
+            <td class="arc-main-cell"><b>{{ s.name }}</b></td>
             <td>{{ s.contact or '—' }}</td>
             <td>{{ s.phone or '—' }}</td>
             <td>{{ s.address or '—' }}</td>
-            <td><small>{{ s.created_at.strftime('%Y-%m-%d %H:%M') if s.created_at else '—' }}</small></td>
+            <td><span class="arc-time">{{ s.created_at.strftime('%Y-%m-%d %H:%M') if s.created_at else '—' }}</span></td>
             <td>
-              <button class="mini" type="button" data-supplier-edit data-id="{{ s.id }}" data-name="{{ s.name }}" data-contact="{{ s.contact or '' }}" data-phone="{{ s.phone or '' }}" data-address="{{ s.address or '' }}">编辑</button>
-              <button class="mini" type="button" data-delete data-action="{{ url_for('manage.supplier_delete', rid=s.id) }}" data-name="{{ s.name }}">删除</button>
+              <div class="arc-actions">
+                <button class="arc-btn" type="button" data-supplier-edit data-id="{{ s.id }}" data-name="{{ s.name }}" data-contact="{{ s.contact or '' }}" data-phone="{{ s.phone or '' }}" data-address="{{ s.address or '' }}">编辑</button>
+                <button class="arc-btn danger" type="button" data-delete data-action="{{ url_for('manage.supplier_delete', rid=s.id) }}" data-name="{{ s.name }}">删除</button>
+              </div>
             </td>
           </tr>
         {% else %}
-          <tr><td colspan="7" class="table-empty"><span>⌕</span><b>还没有供应商档案</b><small>点击右上角「新增供应商」建立第一条记录。</small></td></tr>
+          <tr><td colspan="7">
+            <div class="arc-empty">
+              <span>⌕</span>
+              <b>{{ '没有找到匹配的供应商' if keyword else '还没有供应商档案' }}</b>
+              <small>{{ '换个关键词再试试，或点击「清除条件」查看全部。' if keyword else '点击右上角「新增供应商」建立第一条记录。' }}</small>
+            </div>
+          </td></tr>
         {% endfor %}
         </tbody>
       </table>
     </div>
-    <div class="table-footnote">
-      <span>共 {{ pager.total }} 条 · 第 {{ pager.page }} / {{ pager.pages or 1 }} 页</span>
-      <span>{% if pager.has_prev %}<a class="mini" href="{{ url_for('manage.suppliers_page', keyword=keyword, page=pager.prev_num) }}">上一页</a>{% endif %}{% if pager.has_next %}<a class="mini" href="{{ url_for('manage.suppliers_page', keyword=keyword, page=pager.next_num) }}">下一页</a>{% endif %}</span>
+    <div class="arc-card-foot">
+      <span>第 {{ pager.page }} / {{ pager.pages or 1 }} 页</span>
+      <div class="arc-pager">
+        {% if pager.has_prev %}<a class="arc-btn" href="{{ url_for('manage.suppliers_page', keyword=keyword, page=pager.prev_num) }}">← 上一页</a>{% endif %}
+        {% if pager.has_next %}<a class="arc-btn" href="{{ url_for('manage.suppliers_page', keyword=keyword, page=pager.next_num) }}">下一页 →</a>{% endif %}
+      </div>
     </div>
   </section>
 
+  {# ---------- 新增 / 编辑供应商弹窗 ---------- #}
   <div class="v3-mask" id="supplierDlg" role="dialog" aria-modal="true" aria-labelledby="supplierDlgTitle">
-    <div class="v3-dlg">
+    <div class="v3-dlg arc-dlg">
       <h3 id="supplierDlgTitle">新增供应商</h3>
       <form method="post" action="{{ url_for('manage.supplier_save') }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <input type="hidden" name="id" id="supId"><input type="hidden" name="keyword" value="{{ keyword }}"><input type="hidden" name="page" value="{{ pager.page }}">
-        <div class="v3-field"><label>供应商名称</label><input type="text" name="name" id="supName" required maxlength="64" placeholder="例如：绿源果蔬"></div>
-        <div class="v3-field"><label>联系人</label><input type="text" name="contact" id="supContact" maxlength="32" placeholder="选填"></div>
-        <div class="v3-field"><label>联系电话</label><input type="text" name="phone" id="supPhone" maxlength="32" placeholder="选填"></div>
-        <div class="v3-field"><label>地址</label><input type="text" name="address" id="supAddress" maxlength="128" placeholder="选填"></div>
+        <div class="v3-field"><label for="supName">供应商名称</label><input type="text" name="name" id="supName" required maxlength="64" placeholder="例如：绿源果蔬"></div>
+        <div class="v3-field"><label for="supContact">联系人</label><input type="text" name="contact" id="supContact" maxlength="32" placeholder="选填"></div>
+        <div class="v3-field"><label for="supPhone">联系电话</label><input type="text" name="phone" id="supPhone" maxlength="32" placeholder="选填"></div>
+        <div class="v3-field"><label for="supAddress">地址</label><input type="text" name="address" id="supAddress" maxlength="128" placeholder="选填"></div>
         <div class="row"><button type="button" class="v3-btn line" data-close>取消</button><button type="submit" class="v3-btn">保存</button></div>
       </form>
     </div>
   </div>
 
+  {# ---------- 删除确认弹窗（供应商、分类、账号共用） ---------- #}
   <div class="v3-mask" id="deleteDlg" role="dialog" aria-modal="true" aria-labelledby="deleteDlgTitle">
-    <div class="v3-dlg">
+    <div class="v3-dlg arc-dlg">
       <h3 id="deleteDlgTitle">确认删除</h3><p id="deleteText">删除后不可恢复，相关历史检测记录不会被删除。</p>
       <form method="post" id="deleteForm"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><div class="row"><button type="button" class="v3-btn line" data-close>取消</button><button type="submit" class="v3-btn">确认删除</button></div></form>
     </div>

@@ -21,6 +21,19 @@ def _back():
                             page=request.form.get("page", 1)))
 
 
+@manage_bp.route("/archive")
+@login_required
+def home_page():
+    """质检档案首页：三个模块的数量概览 + 最近录入的供应商。"""
+    return render_template(
+        "home.html",
+        supplier_count=Supplier.query.count(),
+        category_count=FoodCategory.query.count(),
+        account_count=USER.query.count(),
+        recent_suppliers=Supplier.query.order_by(Supplier.id.desc()).limit(5).all(),
+    )
+
+
 @manage_bp.route("/suppliers")
 @login_required
 def suppliers_page():
