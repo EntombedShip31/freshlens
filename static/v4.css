@@ -986,24 +986,12 @@ html[data-theme="dark"] .v3-auth h1 em{
 .hero-facts span:nth-child(2) i{background:#E8761C}
 .hero-facts span:nth-child(3) i{background:#D9A400}
 .hero-facts span:nth-child(4) i{background:#D9432F}
-.stall-item{--fc:var(--accent)}
-.stall-item:nth-child(1){--fc:#E0482F}
-.stall-item:nth-child(2){--fc:#F08A1D}
-.stall-item:nth-child(3){--fc:#0B7A43}
-.stall-item:nth-child(4){--fc:#E0A800}
-.stall-item:nth-child(5){--fc:#E55A2B}
-.stall-item:nth-child(6){--fc:#B07C3E}
-.stall-item::before{
-  content:"";position:absolute;left:50%;top:46%;width:150px;height:150px;
-  transform:translate(-50%,-50%);border-radius:50%;z-index:0;
-  background:radial-gradient(circle at 42% 36%,color-mix(in srgb,var(--fc) 22%,transparent),transparent 68%);
-  pointer-events:none;
-}
+/* 首页 3D 食材转盘：去掉水果身后的淡色圆形光斑，只保留纯净水果图 */
 .stall-item img{position:relative;z-index:1}
 .stall-item figcaption{
   position:relative;z-index:1;
-  border-color:color-mix(in srgb,var(--fc) 34%,transparent);
-  color:color-mix(in srgb,var(--fc) 82%,var(--ink));
+  border-color:var(--line-soft);
+  color:var(--muted);
 }
 .stat4-item:nth-child(1){background:var(--mint)}
 .stat4-item:nth-child(1) b{color:#0B7A43}
