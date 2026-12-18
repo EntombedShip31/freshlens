@@ -30,3 +30,7 @@ logs/
 .env
 .kaggle/
 *.pem
+
+# 课程报告与答辩材料（仅本地保留，不上传 GitHub）
+docs/
+
