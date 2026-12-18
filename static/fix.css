@@ -155,7 +155,15 @@ body.page-login main.main-auth { padding: 24px 40px 40px; }
 }
 .v3-nav-trigger:hover, .v3-nav-trigger:focus-visible { color: var(--ink); background: var(--surface); }
 .v3-nav-trigger.on { background: var(--ink); color: var(--bg); font-weight: 600; }
-.v3-nav-caret { width: 12px; height: 12px; flex: none; transition: transform .2s; opacity: .75; }
+/* 小三角默认隐藏，鼠标悬停到该大分类（或已展开/键盘聚焦）时才显示；占位保留避免按钮文字抖动 */
+.v3-nav-caret {
+  width: 12px; height: 12px; flex: none;
+  opacity: 0; transform: translateX(-3px);
+  transition: opacity .18s ease, transform .2s ease;
+}
+.v3-nav-group:hover .v3-nav-caret,
+.v3-nav-group.open .v3-nav-caret,
+.v3-nav-trigger:focus-visible .v3-nav-caret { opacity: .75; transform: translateX(0); }
 .v3-nav-group.open .v3-nav-caret { transform: rotate(180deg); }
 
 /* 下拉面板：绝对定位到整条顶栏下方（包含块是 .v3-top），所以不会被手机端横向滚动的导航裁掉 */
