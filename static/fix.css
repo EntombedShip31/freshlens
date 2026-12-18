@@ -284,7 +284,6 @@ body.nav-mega-open .v3-nav-scrim { opacity: 1; visibility: visible; pointer-even
 .v3-nav a.v3-mega-intro:hover b { color: var(--accent); }
 .v3-nav a.v3-mega-intro b { font-size: 17px; font-weight: 700; color: var(--ink); margin-bottom: 8px; transition: color .2s; }
 .v3-nav a.v3-mega-intro span { display: block; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
-.v3-nav a.v3-mega-intro em { display: inline-block; margin-top: 12px; font-style: normal; font-size: 13px; font-weight: 600; color: var(--accent); }
 
 /* 页面容器与提示条 */
 .arc-page { max-width: 1240px; margin: 0 auto; padding-bottom: 40px; }
