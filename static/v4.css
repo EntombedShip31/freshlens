@@ -512,7 +512,7 @@ main:has(.v4-wide){max-width:1520px}
 }
 @keyframes jp-scan{0%{top:5%}50%{top:94%}100%{top:5%}}
 .jp-file{
-  position:absolute;left:16px;bottom:14px;padding:8px 14px;border-radius:12px;
+  position:absolute;right:16px;bottom:14px;left:auto;padding:8px 14px;border-radius:12px;
   background:rgba(5,22,14,.68);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);
   font-family:var(--font);font-size:15px;font-weight:550;color:#ECF7F0;letter-spacing:0;line-height:1.2;
 }
@@ -538,8 +538,62 @@ main:has(.v4-wide){max-width:1520px}
 }
 .jp-result-info b small{font-size:24px;font-weight:500;color:#8FA79A;margin-left:4px;letter-spacing:0}
 .jp-result-info p{margin:8px 0 0;font-size:14.5px;color:#9FB5A9}
-.jp-result-thumb{width:126px;height:126px;flex:none;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#102C1E}
-.jp-result-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.jp-depth{
+  position:relative;flex:none;width:clamp(188px,18vw,236px);aspect-ratio:244/180;
+  perspective:720px;perspective-origin:62% 46%;isolation:isolate;
+}
+.jp-depth-frame{
+  position:absolute;display:block;aspect-ratio:1;border-radius:22%;pointer-events:none;
+}
+.jp-depth-frame.f1{
+  width:50%;right:-3%;top:24%;
+  background:rgba(13,42,29,.78);border:1px solid rgba(110,231,160,.24);
+  transform:translateZ(-42px) translate(10px,8px) rotateY(-24deg) rotateX(10deg) rotate(9deg);
+  opacity:.8;
+  animation:jp-depth-f1 5.4s ease-in-out infinite;
+}
+.jp-depth-frame.f2{
+  width:57%;right:7%;top:13%;
+  background:linear-gradient(150deg,rgba(74,222,128,.12),rgba(8,28,19,.5));
+  border:1px solid rgba(190,255,215,.22);
+  transform:translateZ(-18px) translate(5px,4px) rotateY(-18deg) rotateX(8deg) rotate(3deg);
+  opacity:.9;
+  animation:jp-depth-f2 5.4s ease-in-out infinite;
+}
+.jp-depth-frame.f3{
+  width:64%;right:17%;top:2%;overflow:hidden;
+  background:radial-gradient(circle at 32% 28%,rgba(110,231,160,.22),rgba(8,30,20,.62) 72%);
+  border:1px solid rgba(134,239,172,.45);
+  box-shadow:0 18px 34px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.2),0 0 26px rgba(74,222,128,.12);
+  transform:rotateY(-13deg) rotateX(6deg) rotate(-2deg);
+  animation:jp-depth-f3 5.4s ease-in-out infinite;
+}
+.jp-depth-frame.f3::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:linear-gradient(135deg,rgba(255,255,255,.17),rgba(255,255,255,0) 40%);
+}
+.jp-depth-fruit{
+  position:absolute;left:-7%;top:10%;width:96%;height:auto;display:block;z-index:2;
+  transform:translateZ(34px) rotate(-1deg);
+  filter:saturate(1.08) contrast(1.04) drop-shadow(0 16px 16px rgba(0,0,0,.48)) drop-shadow(0 2px 4px rgba(0,0,0,.35));
+  animation:jp-depth-float 4.8s ease-in-out infinite;
+}
+@keyframes jp-depth-float{
+  0%,100%{transform:translateZ(34px) rotate(-1deg) translateY(0)}
+  50%{transform:translateZ(44px) rotate(-1.6deg) translateY(-5px)}
+}
+@keyframes jp-depth-f1{
+  0%,100%{transform:translateZ(-42px) translate(10px,8px) rotateY(-24deg) rotateX(10deg) rotate(9deg)}
+  50%{transform:translateZ(-42px) translate(14px,11px) rotateY(-27deg) rotateX(11deg) rotate(10deg)}
+}
+@keyframes jp-depth-f2{
+  0%,100%{transform:translateZ(-18px) translate(5px,4px) rotateY(-18deg) rotateX(8deg) rotate(3deg)}
+  50%{transform:translateZ(-18px) translate(2px,1px) rotateY(-15deg) rotateX(7deg) rotate(2deg)}
+}
+@keyframes jp-depth-f3{
+  0%,100%{transform:rotateY(-13deg) rotateX(6deg) rotate(-2deg) translateY(0)}
+  50%{transform:rotateY(-10deg) rotateX(5deg) rotate(-1deg) translateY(-3px)}
+}
 .jp-bars{display:grid;gap:14px;margin-top:22px;padding-top:4px;flex:1;align-content:center}
 .jp-barline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
 .jp-barline span{font-size:14.5px;color:#D2E2D8}
@@ -609,6 +663,12 @@ main:has(.v4-wide){max-width:1520px}
   .jp-tr{padding:11px 16px}
 }
 
+@media (max-width:1010px) and (min-width:901px){
+  .jp-result-head{gap:12px}
+  .jp-depth{width:128px}
+  .jp-result-info p{font-size:13.5px}
+}
+
 @media(max-width:900px){
   .journey{height:auto;min-height:0;margin-top:56px}
   .journey-sticky{position:static;height:auto;padding:56px 0 64px;display:block}
@@ -635,6 +695,7 @@ main:has(.v4-wide){max-width:1520px}
   .jpanel,.jstep-no,.jstep-name,.jstep-body,.jstep-facts li{transition:none}
   .jpanel.is-active .jp-anim{animation:none}
   .jp-scan{animation:none;top:50%}
+  .jp-depth-fruit,.jp-depth-frame{animation:none}
 }
 
 /* ---------- 底部 CTA 条 ---------- */
