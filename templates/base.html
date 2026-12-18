@@ -44,6 +44,8 @@
       <a href="{{ url_for('records_page') }}" class="{% if request.endpoint in ['records_page','review'] %}on{% endif %}">台账</a>
       <a href="{{ url_for('stats_page') }}" class="{% if request.endpoint == 'stats_page' %}on{% endif %}">看板</a>
       <a href="{{ url_for('model_page') }}" class="{% if request.endpoint == 'model_page' %}on{% endif %}">模型</a>
+      {# 质检档案：供应商 / 食材分类 / 系统账号三个子页由 manage 蓝图提供 #}
+      <a href="{{ url_for('manage.suppliers_page') }}" class="{% if request.blueprint == 'manage' %}on{% endif %}">质检档案</a>
     {% endif %}
   </nav>
   <div class="v3-right">
@@ -93,6 +95,7 @@
       <a href="{{ url_for('records_page') }}">检测台账</a>
       <a href="{{ url_for('stats_page') }}">质量看板</a>
       <a href="{{ url_for('model_page') }}">模型说明</a>
+      <a href="{{ url_for('manage.suppliers_page') }}">质检档案</a>
     </div>
     <div class="foot-qr">
       <div class="foot-qr-box"><img src="{{ url_for('static', filename='img/site-qr.png') }}" alt="扫码访问食安慧眼" width="132" height="132" loading="lazy"></div>

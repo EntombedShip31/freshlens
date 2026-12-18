@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}食材分类 · 食安慧眼{% endblock %}
+{% block body %}
+<div class="app-page">
+  <header class="page4-head">
+    <div><h1>食材分类</h1><p>维护食材品类字典，用于检测记录的归档与统计口径。</p></div>
+    <img class="page4-figure" src="{{ url_for('static', filename='img/produce/cucumber.webp') }}" alt="">
+  </header>
+
+  {% include "_manage_nav.html" %}
+
+  <div class="section-heading">
+    <div><h2>分类字典</h2></div>
+    <button class="primary" type="button" data-category-add>新增分类</button>
+  </div>
+
+  <section class="card">
+    <div class="records-table-wrap">
+      <table class="table records-table">
+        <thead><tr><th>ID</th><th>分类名称</th><th>备注说明</th><th>操作</th></tr></thead>
+        <tbody>
+        {% for c in rows %}
+          <tr>
+            <td><span class="record-number">#{{ c.id }}</span></td>
+            <td><b>{{ c.name }}</b></td>
+            <td>{{ c.note or '—' }}</td>
+            <td><button class="mini" type="button" data-category-edit data-id="{{ c.id }}" data-name="{{ c.name }}" data-remark="{{ c.note or '' }}">编辑</button></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="table-empty"><span>⌕</span><b>还没有食材分类</b><small>点击右上角「新增分类」建立品类字典。</small></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="table-footnote"><span>共 {{ rows|length }} 条分类</span><span>分类名称用于展示与统计</span></div>
+  </section>
+
+  <div class="v3-mask" id="categoryDlg" role="dialog" aria-modal="true" aria-labelledby="categoryDlgTitle">
+    <div class="v3-dlg">
+      <h3 id="categoryDlgTitle">新增分类</h3>
+      <form method="post" action="{{ url_for('manage.category_save') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="id" id="catId">
+        <div class="v3-field"><label>分类名称</label><input type="text" name="name" id="catName" required maxlength="32" placeholder="例如：叶菜类"></div>
+        <div class="v3-field"><label>备注说明</label><input type="text" name="note" id="catRemark" maxlength="128" placeholder="选填"></div>
+        <div class="row"><button type="button" class="v3-btn line" data-close>取消</button><button type="submit" class="v3-btn">保存</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('manage.static', filename='manage.js') }}"></script>{% endblock %}

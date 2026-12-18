@@ -33,11 +33,14 @@ from urllib.parse import urlencode, urlsplit
 
 from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
                    request, send_file, session, url_for)
-from flask_sqlalchemy import SQLAlchemy
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 from sqlalchemy import case, func
 from werkzeug.security import check_password_hash, generate_password_hash
+
+# 与 manage 蓝图共用：auth.py 放登录校验与公开模式开关，extensions.py 放唯一的 db 实例
+from auth import PUBLIC_MODE, login_required
+from extensions import db
 
 BASE = Path(__file__).resolve().parent
 UPLOAD_DIR = BASE / "uploads"
@@ -64,8 +67,7 @@ FOOD_CN = {"apple": "苹果", "banana": "香蕉", "tomato": "番茄",
 # 真正挡住注入的是 SQLAlchemy 的绑定参数，这里只做输入合法性校验。
 BATCH_CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$")
 
-# 公网演示模式：免登录，所有人以「访客」身份留痕（SHIAN_PUBLIC=1）
-PUBLIC_MODE = os.environ.get("SHIAN_PUBLIC") == "1"
+# 公网演示模式开关 PUBLIC_MODE 定义在 auth.py，与登录校验装饰器放在一起
 # 演示账号：只有一个固定账号，密码用 SHIAN_ADMIN_PASSWORD 配置
 ADMIN_USER = "admin"
 ADMIN_PASSWORD = os.environ.get("SHIAN_ADMIN_PASSWORD", "").strip()
@@ -150,7 +152,7 @@ ASSET_VERSION = str(max(
     [int((BASE / "static" / n).stat().st_mtime) for n in _ASSET_NAMES if (BASE / "static" / n).exists()] or [0]
 ))
 
-db = SQLAlchemy(app)
+db.init_app(app)
 
 
 # ---------------------------------------------------------------- 数据模型
@@ -407,20 +409,7 @@ def inject_mode():
             "csrf_token": _csrf_token}
 
 
-def login_required(fn):
-    from functools import wraps
-
-    @wraps(fn)
-    def wrapper(*a, **kw):
-        if PUBLIC_MODE:
-            if not session.get("uid"):
-                session.update(uid=-1, username="访客", role="访客")
-            return fn(*a, **kw)
-        if not session.get("uid"):
-            return redirect(url_for("login", next=request.path))
-        return fn(*a, **kw)
-
-    return wrapper
+# 登录校验装饰器 login_required 已移至 auth.py，供 manage 蓝图共用。
 
 
 @app.context_processor
@@ -1603,6 +1592,18 @@ with app.app_context():
         _admin.password_hash = generate_password_hash(ADMIN_PASSWORD)
         db.session.commit()
         print(f"[账号] 已重置 {ADMIN_USER} 的密码")
+
+
+# ---------------------------------------------------------------- 质检档案模块
+# 供应商 / 食材分类 / 系统账号集中在 manage/ 包（Flask Blueprint），
+# 这里只保留注册与初始化；模型见 manage/models.py，路由见 manage/views.py，
+# 模板与脚本见 manage/templates、manage/static。
+from manage import init_manage, manage_bp  # noqa: E402
+
+app.register_blueprint(manage_bp)
+
+with app.app_context():
+    init_manage(User)
 
 
 if __name__ == "__main__":
