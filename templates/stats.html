@@ -20,7 +20,6 @@
       </div>
     </div>
     <div class="stats3d" aria-hidden="true">
-      <div class="s3d-halo"></div>
       <div class="s3d-ring">
         <figure class="s3d-fruit" style="--i:0"><img src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt=""></figure>
         <figure class="s3d-fruit" style="--i:1"><img src="{{ url_for('static', filename='img/produce/orange.webp') }}" alt=""></figure>
@@ -29,26 +28,20 @@
         <figure class="s3d-fruit" style="--i:4"><img src="{{ url_for('static', filename='img/produce/tomato.webp') }}" alt=""></figure>
         <figure class="s3d-fruit" style="--i:5"><img src="{{ url_for('static', filename='img/produce/potato.webp') }}" alt=""></figure>
       </div>
-      <div class="s3d-core">
-        <img class="s3d-emblem" src="{{ url_for('static', filename='img/stats-logo.svg') }}" alt="">
-      </div>
-      <span class="s3d-chip c1">实时汇总</span>
-      <span class="s3d-chip c2">Grad-CAM 复核</span>
-      <span class="s3d-chip c3">14 天趋势</span>
     </div>
   </header>
 
   {# ---------- 汇总卡容器：先放一个占位卡，JS 拿到数据后替换成 4 张卡 ---------- #}
   <div class="section-heading"><div><h2>质量数据总览</h2></div><a class="section-link" href="{{ url_for('records_page') }}">查看检测台账 <span>→</span></a></div>
-  <div class="chips dashboard-summary" id="summary"><div class="chip"><span class="metric-icon">◌</span><b>—</b><span>汇总加载中</span><small>正在同步检测数据</small></div></div>
+  <div class="chips dashboard-summary" id="summary"><div class="chip"><span class="metric-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M9 9h6M9 13h6M9 17h3"/></svg></span><b>—</b><span>汇总加载中</span><small>正在同步检测数据</small></div></div>
   {# ---------- 四个图表：c1 检测量趋势、c2 状态分布、c3 食材不合格率、c4 供应商不合格率 ---------- #}
   <div class="grid-2 dashboard-grid">
-    <div class="card chart-card cc1 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon">⌁</span><div><h3>检测量与异常变化</h3><small>近 14 天 · 每日检测与不合格记录</small></div></div><div id="c1" class="chart"></div></div>
-    <div class="card chart-card cc2 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon">◔</span><div><h3>检测状态分布</h3><small>已记录结果按状态分类</small></div></div><div id="c2" class="chart"></div></div>
-    <div class="card chart-card cc3 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon">✳</span><div><h3>食材类别质量观察</h3><small>各食材记录中的不合格占比</small></div></div><div id="c3" class="chart"></div></div>
-    <div class="card chart-card cc4 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon">⌖</span><div><h3>供应来源质量观察</h3><small>按供应商汇总的不合格占比</small></div></div><div id="c4" class="chart"></div></div>
+    <div class="card chart-card cc1 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 3.5 3.5L20 8"/><path d="M15.5 8H20v4.5"/></svg></span><div><h3>检测量与异常变化</h3><small>近 14 天 · 每日检测与不合格记录</small></div></div><div id="c1" class="chart"></div></div>
+    <div class="card chart-card cc2 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15.5 3.5A9 9 0 0 1 20.5 8.5h-5z"/></svg></span><div><h3>检测状态分布</h3><small>已记录结果按状态分类</small></div></div><div id="c2" class="chart"></div></div>
+    <div class="card chart-card cc3 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-13 14-13 0 9-5 14-14 13z"/><path d="M5 19c2-5 5-8 9.5-10"/></svg></span><div><h3>食材类别质量观察</h3><small>各食材记录中的不合格占比</small></div></div><div id="c3" class="chart"></div></div>
+    <div class="card chart-card cc4 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg></span><div><h3>供应来源质量观察</h3><small>按供应商汇总的不合格占比</small></div></div><div id="c4" class="chart"></div></div>
   </div>
-  <div class="analytics-footnote"><span class="footnote-mark">i</span><span><b>读数说明</b> 看板按已写入台账的数据统计；占比受各品类与供应商样本量影响，建议结合记录明细共同判断。</span><a href="{{ url_for('records_page') }}">查看明细 →</a></div>
+  <div class="analytics-footnote"><span class="footnote-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg></span><span><b>读数说明</b> 看板按已写入台账的数据统计；占比受各品类与供应商样本量影响，建议结合记录明细共同判断。</span><a href="{{ url_for('records_page') }}">查看明细 →</a></div>
 </div>
 {% endblock %}
 
@@ -81,12 +74,12 @@ function tokens() {
   };
 }
 
-// 汇总卡上的四个小图标（内联 SVG）
+// 汇总卡上的四个小图标（内联 SVG，统一圆角线条风格）
 const ICON = {
-  list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12.4h16M4 17.8h9"/></svg>',
-  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.6 4.6L19 7.6"/></svg>',
-  alert: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.4v5.4M12 16.6h.01"/></svg>',
-  clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.2v5.1l3.3 2"/></svg>'
+  list: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>',
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7 2.8v5c0 4.3-2.9 7.6-7 8.9-4.1-1.3-7-4.6-7-8.9v-5l7-2.8z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2l8 14.3H4l8-14.3z"/><path d="M12 10.2v3.8M12 16.6h.01"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.4v5l3.2 1.9"/></svg>'
 };
 
 // 数字从 0 滚动到目标值（950ms，先快后慢）

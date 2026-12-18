@@ -413,3 +413,44 @@ body.nav-mega-open .v3-nav-scrim { opacity: 1; visibility: visible; pointer-even
   .model-thumb { width: 78px; height: 48px; }
   .glossary-pic { height: 132px; }
 }
+
+/* ============================================================
+   质量看板：图标统一优化 + 3D 水果环去掉覆盖物
+   ============================================================ */
+/* 汇总卡：去掉顶部彩色装饰条，图标线条更细致、底色更柔和 */
+.stats-page .dashboard-summary .chip::after { display: none; }
+.stats-page .dashboard-summary .metric-icon {
+  display: grid; place-items: center; border: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .04);
+}
+.stats-page .dashboard-summary .metric-icon svg { width: 23px; height: 23px; stroke-width: 2; }
+
+/* 图表标题图标：原字符换成统一圆角 SVG，并按图表类型区分颜色 */
+.stats-page .chart-icon { width: 42px; height: 42px; border-radius: 13px; border: 1px solid transparent; }
+.stats-page .chart-icon svg {
+  display: block; width: 21px; height: 21px; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.stats-page .cc1 .chart-icon { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
+.stats-page .cc2 .chart-icon { background: rgba(47, 111, 222, .08); color: #2F6FDE; border-color: rgba(47, 111, 222, .2); }
+.stats-page .cc3 .chart-icon { background: rgba(217, 67, 47, .08); color: #D9432F; border-color: rgba(217, 67, 47, .2); }
+.stats-page .cc4 .chart-icon { background: rgba(232, 118, 28, .1); color: #C9620F; border-color: rgba(232, 118, 28, .24); }
+html[data-theme="dark"] .stats-page .cc1 .chart-icon { background: rgba(48, 209, 88, .14); color: #4ADE80; border-color: rgba(48, 209, 88, .28); }
+html[data-theme="dark"] .stats-page .cc2 .chart-icon { background: rgba(90, 150, 255, .16); color: #7FB0FF; border-color: rgba(90, 150, 255, .28); }
+html[data-theme="dark"] .stats-page .cc3 .chart-icon { background: rgba(255, 69, 58, .14); color: #FF6961; border-color: rgba(255, 69, 58, .28); }
+html[data-theme="dark"] .stats-page .cc4 .chart-icon { background: rgba(255, 159, 10, .16); color: #FFB340; border-color: rgba(255, 159, 10, .28); }
+
+/* 底部读数说明的小图标 */
+.stats-page .footnote-mark { padding: 0; }
+.stats-page .footnote-mark svg {
+  display: block; width: 16px; height: 16px; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* 右上角 3D 水果环：移除中间大徽标、浮动标签和光晕，只保留纯净水果旋转 */
+.stats3d .s3d-halo,
+.stats3d .s3d-core,
+.stats3d .s3d-chip { display: none; }
+@media (min-width: 561px) {
+  .stats3d { --r: 156px; --fs: 98px; }
+}
