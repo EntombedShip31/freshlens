@@ -156,22 +156,33 @@ body.page-login main.main-auth { padding: 24px 40px 40px; }
 .v3-nav-trigger:hover, .v3-nav-trigger:focus-visible { color: var(--ink); background: var(--surface); }
 .v3-nav-trigger.on { background: var(--ink); color: var(--bg); font-weight: 600; }
 .v3-nav-caret { width: 12px; height: 12px; flex: none; transition: transform .2s; opacity: .75; }
-.v3-nav-group:hover .v3-nav-caret,
-.v3-nav-group:focus-within .v3-nav-caret,
 .v3-nav-group.open .v3-nav-caret { transform: rotate(180deg); }
 
 /* 下拉面板：绝对定位到整条顶栏下方（包含块是 .v3-top），所以不会被手机端横向滚动的导航裁掉 */
 .v3-nav-group { display: flex; align-items: center; align-self: stretch; }
 .v3-mega {
   position: absolute; left: 0; right: 0; top: 100%; z-index: 70;
-  background: var(--bg); border-bottom: 1px solid var(--line-soft);
-  box-shadow: 0 24px 48px rgba(0, 0, 0, .10);
-  opacity: 0; visibility: hidden; transform: translateY(-6px);
-  pointer-events: none; transition: opacity .18s, transform .18s, visibility .18s;
+  /* 苹果官网风格：面板半透明+毛玻璃，隐约透出下方模糊内容 */
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  backdrop-filter: saturate(180%) blur(22px);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, .12);
+  opacity: 0; visibility: hidden; transform: translateY(-8px);
+  pointer-events: none; transition: opacity .22s ease, transform .22s ease, visibility .22s ease;
 }
-.v3-nav-group:hover .v3-mega,
-.v3-nav-group:focus-within .v3-mega,
 .v3-nav-group.open .v3-mega { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
+
+/* 展开时盖住页面其余部分的遮罩：把下方内容模糊并稍稍压暗（层级低于顶栏 60，高于正文） */
+.v3-nav-scrim {
+  position: fixed; inset: 0; z-index: 55;
+  background: rgba(12, 18, 14, .22);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  backdrop-filter: blur(18px) saturate(130%);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .28s ease, visibility .28s ease;
+}
+body.nav-mega-open .v3-nav-scrim { opacity: 1; visibility: visible; pointer-events: auto; }
 
 .v3-mega-in {
   max-width: 1120px; margin: 0 auto; padding: 28px 32px 32px;

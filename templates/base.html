@@ -92,6 +92,8 @@
     <button class="v3-icon-btn" id="themeBtn" type="button" aria-label="切换深浅色">☾</button>
   </div>
 </header>
+{# 下拉菜单展开时盖在页面上的毛玻璃遮罩（参考苹果官网：下方内容模糊+压暗） #}
+<div class="v3-nav-scrim" aria-hidden="true"></div>
 
 {# ---------- 2. 页面主体：每个子页面在这里用自己的内容替换 ---------- #}
 <main class="{% if request.endpoint in ['login', 'register'] %}main-auth{% endif %}">

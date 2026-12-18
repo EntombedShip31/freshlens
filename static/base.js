@@ -251,31 +251,78 @@
   };
 
   /* ============================================================
-     八、质检档案下拉菜单
-     桌面端鼠标悬停由 CSS 直接展开；这里补上点击切换（触摸屏/键盘）：
-       - 点触发按钮：开/关，并同步 aria-expanded
-       - 点菜单外面或按 Esc：关闭
+     八、质检档案下拉菜单（参考 Apple Store 的展开/收起节奏）
+     展开与收起不再交给 CSS :hover，而是由 JS 统一控制：
+       - 桌面鼠标悬停触发按钮即展开，移入面板或顶栏其它位置不会立刻收起
+       - 鼠标真正离开「按钮 + 面板」后，等约 0.36 秒才收起（留出纠错时间，避免擦边就关）
+       - 点触发按钮可手动开/关；点面板外、按 Esc 或滚动页面则立即收起
+       - 展开时给 body 加 nav-mega-open，让毛玻璃遮罩淡入把下方页面模糊
      ============================================================ */
   const navGroup = document.querySelector('[data-nav-group]');
   if (navGroup) {
     const trigger = navGroup.querySelector('.v3-nav-trigger');
+    const mega = navGroup.querySelector('.v3-mega');
+    const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
+    let closeTimer = null;   // 延迟收起的计时器
+    let openTimer = null;    // 轻微延迟展开，避免鼠标扫过顶栏就弹开
 
     function setMenu(open) {
+      clearTimeout(closeTimer);
+      clearTimeout(openTimer);
       navGroup.classList.toggle('open', open);
+      document.body.classList.toggle('nav-mega-open', open);
       if (trigger) trigger.setAttribute('aria-expanded', String(open));
+    }
+
+    function isOpen() { return navGroup.classList.contains('open'); }
+    function cancelClose() { clearTimeout(closeTimer); }
+
+    // 离开后延迟收起：Apple 的容错节奏，鼠标误碰出界也会再等一会儿
+    function closeLater(ms) {
+      cancelClose();
+      closeTimer = setTimeout(() => setMenu(false), ms == null ? 360 : ms);
     }
 
     if (trigger) {
       trigger.addEventListener('click', e => {
         e.stopPropagation();
-        setMenu(!navGroup.classList.contains('open'));
+        setMenu(!isOpen());
       });
     }
+
+    // 桌面鼠标：悬停展开，移出按钮+面板的组合区域后延迟收起
+    if (canHover.matches && window.innerWidth > 980) {
+      navGroup.addEventListener('pointerenter', e => {
+        if (e.pointerType === 'touch') return;
+        cancelClose();
+        if (!isOpen()) openTimer = setTimeout(() => setMenu(true), 45);
+      });
+      navGroup.addEventListener('pointerleave', e => {
+        if (e.pointerType === 'touch') return;
+        clearTimeout(openTimer);
+        if (isOpen()) closeLater(360);
+      });
+      if (mega) mega.addEventListener('pointerenter', cancelClose);
+    }
+
+    // 键盘：焦点在菜单内部时保持展开，焦点移出后再收起
+    navGroup.addEventListener('focusin', cancelClose);
+    navGroup.addEventListener('focusout', e => {
+      if (!navGroup.contains(e.relatedTarget)) closeLater(120);
+    });
+
+    // 点菜单外面、按 Esc、滚动页面：立即收起
     document.addEventListener('click', e => {
       if (!navGroup.contains(e.target)) setMenu(false);
     });
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') setMenu(false);
+      if (e.key === 'Escape' && isOpen()) {
+        setMenu(false);
+        if (trigger) trigger.focus();
+      }
     });
+    window.addEventListener('scroll', () => {
+      if (isOpen()) setMenu(false);
+    }, { passive: true });
   }
 })();
