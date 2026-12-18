@@ -425,13 +425,6 @@ main:has(.v4-wide){max-width:1520px}
 .journey-head .journey-sub{margin:14px 0 0;font-size:16px;line-height:1.65;color:#9DB0A5;max-width:420px}
 .journey-steps{list-style:none;margin:0;padding:0}
 .jstep{position:relative;--no:46px}
-.jstep::before{
-  content:"";position:absolute;left:calc(var(--no) / 2);top:calc(var(--no) + 4px);bottom:0;
-  width:1px;background:linear-gradient(180deg,rgba(74,222,128,.24),rgba(255,255,255,.07));pointer-events:none;
-}
-.jstep:last-child::before{display:none}
-.jstep.is-done::before{background:linear-gradient(180deg,rgba(74,222,128,.65),rgba(74,222,128,.18))}
-.jstep.is-active::before{display:none}
 .jstep-btn{
   appearance:none;-webkit-appearance:none;width:100%;display:flex;align-items:center;gap:18px;
   padding:10px 0;border:0;background:none;color:inherit;font-family:inherit;text-align:left;cursor:pointer;
@@ -518,11 +511,6 @@ main:has(.v4-wide){max-width:1520px}
   animation:jp-scan 2.8s ease-in-out infinite;
 }
 @keyframes jp-scan{0%{top:5%}50%{top:94%}100%{top:5%}}
-.jp-corner{position:absolute;width:22px;height:22px;border:2.5px solid #4ADE80;pointer-events:none}
-.jp-corner.tl{left:14px;top:14px;border-right:0;border-bottom:0;border-radius:6px 0 0 0}
-.jp-corner.tr{right:14px;top:14px;border-left:0;border-bottom:0;border-radius:0 6px 0 0}
-.jp-corner.bl{left:14px;bottom:14px;border-right:0;border-top:0;border-radius:0 0 0 6px}
-.jp-corner.br{right:14px;bottom:14px;border-left:0;border-top:0;border-radius:0 0 6px 0}
 .jp-file{
   position:absolute;left:16px;bottom:14px;padding:8px 14px;border-radius:12px;
   background:rgba(5,22,14,.68);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);
@@ -631,7 +619,6 @@ main:has(.v4-wide){max-width:1520px}
   .journey-steps{gap:0}
   .jstep{--no:40px;padding:18px 0;border-top:1px solid rgba(255,255,255,.09)}
   .jstep:first-child{border-top:0;padding-top:0}
-  .jstep::before{display:none}
   .jstep-btn{cursor:default;padding:0}
   .jstep .jstep-no,.jstep.is-active .jstep-no,.jstep.is-done .jstep-no{
     width:var(--no);height:var(--no);color:#4ADE80;border-color:rgba(74,222,128,.35);background:rgba(74,222,128,.08);
