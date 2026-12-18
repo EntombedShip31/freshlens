@@ -14,7 +14,7 @@
     <img class="page4-figure" src="{{ url_for('static', filename='img/produce/apple.webp') }}" alt="">
   </header>
 
-  {% include "_manage_nav.html" %}
+  {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="{{ 'v3-ok' if cat == 'ok' else 'v3-err' }}">{{ m }}</div>{% endfor %}{% endwith %}
 
   <div class="arc-bar">
     <div class="arc-bar-title">

@@ -749,8 +749,12 @@ def login():
         return render_template("login.html", error="请填写邮箱和密码", username=username, next_url=next_url)
     if "@" in username:
         # 真实账号：交给回问主站校验，成功后映射成本地用户。
-        # 短口令（如 6 位数字）在本站直接收，交给主站时用确定性派生的强口令。
+        # 如果管理员在质检档案里给该邮箱账号重置过本地密码，也允许用本地密码登录。
         email = username.lower()
+        local = User.query.filter_by(username=email).first()
+        if local and check_password_hash(local.password_hash, password):
+            return _enter(local, next_url)
+        # 短口令（如 6 位数字）在本站直接收，交给主站时用确定性派生的强口令。
         short = len(password) < 12
         candidates = [_recall_pin_password(email, password)] if short else [password, _recall_pin_password(email, password)]
         status, data = 0, {}

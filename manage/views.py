@@ -5,6 +5,7 @@
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
+from werkzeug.security import generate_password_hash
 
 from auth import login_required
 from extensions import db
@@ -120,7 +121,63 @@ def category_save():
 @manage_bp.route("/accounts")
 @login_required
 def accounts_page():
-    return render_template("accounts.html", users=USER.query.order_by(USER.id).all())
+    keyword = (request.args.get("keyword") or "").strip()
+    query = USER.query
+    if keyword:
+        like = f"%{keyword}%"
+        query = query.filter(or_(USER.username.ilike(like), USER.role.ilike(like)))
+    page = max(1, request.args.get("page", 1, type=int))
+    pager = query.order_by(USER.id).paginate(page=page, per_page=8, error_out=False)
+    return render_template("accounts.html", pager=pager, users=pager.items, keyword=keyword)
+
+
+@manage_bp.route("/accounts/save", methods=["POST"])
+@login_required
+def account_save():
+    username = (request.form.get("username") or "").strip()
+    role = request.form.get("role") if request.form.get("role") in ("管理员", "检验员") else "检验员"
+    password = request.form.get("password") or ""
+    password2 = request.form.get("password2") or ""
+    keyword = request.form.get("keyword", "")
+    page = request.form.get("page", 1)
+
+    def back(msg):
+        flash(msg, "err")
+        return redirect(url_for("manage.accounts_page", keyword=keyword, page=page))
+
+    if not username or len(username) > 64:
+        return back("账号不能为空且不超过 64 个字。")
+    if "@" in username:
+        return back("本地账号不要包含 @（带 @ 的邮箱账号由回问主站统一管理）。")
+    if USER.query.filter(USER.username == username).first():
+        return back(f"账号「{username}」已存在。")
+    if len(password) < 6 or len(password) > 128:
+        return back("密码长度需要在 6 到 128 位之间。")
+    if password != password2:
+        return back("两次输入的密码不一致。")
+    db.session.add(USER(username=username, password_hash=generate_password_hash(password), role=role))
+    db.session.commit()
+    flash(f"账号「{username}」已创建，角色：{role}。", "ok")
+    return redirect(url_for("manage.accounts_page"))
+
+
+@manage_bp.route("/accounts/<int:uid>/password", methods=["POST"])
+@login_required
+def account_password(uid):
+    user = db.session.get(USER, uid) or abort(404)
+    password = request.form.get("password") or ""
+    password2 = request.form.get("password2") or ""
+    keyword = request.form.get("keyword", "")
+    page = request.form.get("page", 1)
+    if len(password) < 6 or len(password) > 128:
+        flash("新密码长度需要在 6 到 128 位之间。", "err")
+    elif password != password2:
+        flash("两次输入的新密码不一致。", "err")
+    else:
+        user.password_hash = generate_password_hash(password)
+        db.session.commit()
+        flash(f"账号「{user.username}」的密码已重置。", "ok")
+    return redirect(url_for("manage.accounts_page", keyword=keyword, page=page))
 
 
 @manage_bp.route("/accounts/<int:uid>/delete", methods=["POST"])

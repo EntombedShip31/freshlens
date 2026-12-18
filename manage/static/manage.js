@@ -1,4 +1,4 @@
-/* 质检档案页面的弹窗交互，样式全部来自 freshlens。 */
+/* 质检档案页面的弹窗交互：新增/编辑供应商、分类，新增账号、重置密码、删除确认。 */
 (function () {
   function el(id) { return document.getElementById(id); }
   function open(id) { var m = el(id); if (m) m.classList.add('on'); }
@@ -36,6 +36,16 @@
       fill({ catId: c.id, catName: c.name, catRemark: c.remark });
       el('categoryDlgTitle').textContent = '编辑分类';
       open('categoryDlg');
+    } else if (t.closest('[data-account-add]')) {
+      fill({ accName: '', accRole: '检验员', accPwd: '', accPwd2: '' });
+      open('accountDlg');
+    } else if (edit = t.closest('[data-account-password]')) {
+      var form = el('passwordForm');
+      if (form && edit.dataset.action) form.action = edit.dataset.action;
+      var text = el('passwordDlgText');
+      if (text) text.textContent = '为账号「' + (edit.dataset.name || '') + '」设置新密码，保存后立即生效。';
+      fill({ pwdNew: '', pwdConfirm: '' });
+      open('passwordDlg');
     } else if (edit = t.closest('[data-delete]')) {
       el('deleteForm').action = edit.dataset.action;
       el('deleteText').textContent = '确定删除「' + (edit.dataset.name || '') + '」？删除后不可恢复。';
