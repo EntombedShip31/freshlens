@@ -986,12 +986,19 @@ html[data-theme="dark"] .v3-auth h1 em{
 .hero-facts span:nth-child(2) i{background:#E8761C}
 .hero-facts span:nth-child(3) i{background:#D9A400}
 .hero-facts span:nth-child(4) i{background:#D9432F}
-/* 首页 3D 食材转盘：去掉水果身后的淡色圆形光斑，只保留纯净水果图 */
+/* 首页 3D 食材转盘：去掉水果身后的淡色圆形光斑，只保留纯净水果图；标签样式保持原样 */
+.stall-item{--fc:var(--accent)}
+.stall-item:nth-child(1){--fc:#E0482F}
+.stall-item:nth-child(2){--fc:#F08A1D}
+.stall-item:nth-child(3){--fc:#0B7A43}
+.stall-item:nth-child(4){--fc:#E0A800}
+.stall-item:nth-child(5){--fc:#E55A2B}
+.stall-item:nth-child(6){--fc:#B07C3E}
 .stall-item img{position:relative;z-index:1}
 .stall-item figcaption{
   position:relative;z-index:1;
-  border-color:var(--line-soft);
-  color:var(--muted);
+  border-color:color-mix(in srgb,var(--fc) 34%,transparent);
+  color:color-mix(in srgb,var(--fc) 82%,var(--ink));
 }
 .stat4-item:nth-child(1){background:var(--mint)}
 .stat4-item:nth-child(1) b{color:#0B7A43}
