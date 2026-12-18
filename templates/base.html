@@ -56,10 +56,10 @@
         </button>
         <div class="v3-mega" id="manageMenu">
           <div class="v3-mega-in">
-            <a class="v3-mega-intro" href="{{ url_for('manage.home_page') }}">
+            <a class="v3-mega-intro" href="{{ url_for('manage.suppliers_page') }}">
               <b>质检档案</b>
               <span>供应商、食材分类与系统账号的集中维护入口</span>
-              <em>进入首页 →</em>
+              <em>进入质检档案 →</em>
             </a>
             <a class="v3-mega-item" href="{{ url_for('manage.suppliers_page') }}">
               <b>供应商管理</b><span>维护供货单位档案，按供应商定位质量波动</span>
@@ -124,7 +124,7 @@
       <a href="{{ url_for('records_page') }}">检测台账</a>
       <a href="{{ url_for('stats_page') }}">质量看板</a>
       <a href="{{ url_for('model_page') }}">模型说明</a>
-      <a href="{{ url_for('manage.home_page') }}">质检档案</a>
+      <a href="{{ url_for('manage.suppliers_page') }}">质检档案</a>
     </div>
     <div class="foot-qr">
       <div class="foot-qr-box"><img src="{{ url_for('static', filename='img/site-qr.png') }}" alt="扫码访问食安慧眼" width="132" height="132" loading="lazy"></div>
