@@ -107,52 +107,26 @@
 .bres-cancel:hover { color: #D9432F; }
 .bres-tile.fail .bres-fail { max-width: 100%; padding: 0 8px; font-size: 11px; line-height: 1.35; word-break: keep-all; }
 
-/* ---------- 登录页：压缩下方留白，一屏显示完整 ---------- */
-body.page-login main.main-auth {
-  display: flex; align-items: center; justify-content: center;
-  padding: 8px 40px 12px;
-}
-body.page-login .main-auth .v3-auth { width: 100%; }
-
-/* 右侧表单收紧 */
-body.page-login .main-auth .v3-auth-right { padding: 20px 32px 18px; }
-body.page-login .main-auth .auth-head h2 { font-size: 30px; margin-bottom: 2px; }
-body.page-login .main-auth .auth-head .sub { margin-bottom: 12px; }
-body.page-login .main-auth .v3-auth-card .auth-field { margin-bottom: 11px; }
-body.page-login .main-auth .v3-auth-card .v3-field .auth-input input { height: 46px; }
-body.page-login .main-auth .v3-auth-card .auth-submit { height: 47px; margin-top: 4px; }
-body.page-login .main-auth .v3-auth-alt { margin-top: 10px; }
-body.page-login .main-auth .auth-school { margin-top: 10px; gap: 9px; }
-body.page-login .main-auth .auth-school-logo { width: 36px; height: 36px; }
-body.page-login .main-auth .auth-school-logo img { width: 29px; height: 29px; }
-body.page-login .main-auth .auth-school-name { font-size: 15.5px; }
-
-/* 左侧：减少底部留白，水果仍能落在卡片底部 */
-body.page-login .main-auth .v3-auth-left { padding: 26px 54px 128px; }
-
-/* 页脚换成紧凑单行：隐藏长文案、标签和二维码，只保留品牌与链接 */
-body.page-login .v3-foot { margin-top: 0; }
-body.page-login .v3-foot-in {
-  grid-template-columns: auto 1fr 1fr; align-items: center; gap: 10px 48px;
-  padding: 18px 28px 14px;
-}
-body.page-login .v3-foot-note,
-body.page-login .foot-tags,
-body.page-login .foot-qr { display: none; }
-body.page-login .foot-col { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
-body.page-login .foot-col h4 { margin: 0 4px 0 0; font-size: 13px; }
-body.page-login .foot-col a { display: inline; width: auto; margin: 0; font-size: 13.5px; }
-body.page-login .v3-foot-bar-in { padding: 10px 28px; font-size: 12.5px; }
-body.page-login .foot-bar-links a.foot-star { height: 28px; padding: 0 12px; font-size: 13px; }
-
+/* ---------- 登录页：中间卡片按黄金比例拉高，页脚恢复与全站一致 ---------- */
+body.page-login main.main-auth { padding: 24px 40px 40px; }
+.main-auth .v3-auth { width: 100%; }
+/* 黄金比例 1.618:1：卡片宽 1320px 时高度约 816px（宽 × 0.618），窄屏自动按同比例缩小 */
+.main-auth .v3-auth { min-height: calc(min(100vw - 80px, 1320px) * .618); }
+.main-auth .v3-auth-left { padding: 56px 58px 228px; }
+.main-auth .v3-auth-left h1 { font-size: clamp(38px, 3.6vw, 54px); }
+.main-auth .v3-auth-left p { font-size: 17px; line-height: 1.68; margin-top: 18px; }
+.main-auth .v3-auth-points { margin-top: 24px; gap: 12px; }
+.main-auth .v3-auth-points b { font-size: 17.5px; }
 @media (max-width: 960px) {
-  body.page-login main.main-auth { align-items: flex-start; padding: 8px 12px 14px; }
-  body.page-login .main-auth .v3-auth-left { padding: 24px 22px 150px; }
-  body.page-login .main-auth .v3-auth-right { padding: 18px 20px 18px; }
-  body.page-login .v3-foot-in { grid-template-columns: 1fr; gap: 8px; padding: 16px 20px 12px; }
-  body.page-login .foot-brand { display: flex; }
-  body.page-login .v3-foot-bar-in { padding: 10px 20px; gap: 6px 14px; }
-  body.page-login .foot-bar-meta { text-align: left; min-width: 0; }
+  body.page-login main.main-auth { padding: 10px 12px 30px; }
+  .main-auth .v3-auth { min-height: 0; }   /* 窄屏上下堆叠，不再强行拉高 */
+  .main-auth .v3-auth-left { padding: 30px 22px 200px; }
+  .main-auth .v3-auth-right { padding: 26px 20px 28px; }
+}
+@media (max-width: 520px) {
+  body.page-login main.main-auth { padding: 8px 8px 24px; }
+  .main-auth .v3-auth-left { padding: 22px 18px 190px; }
+  .main-auth .v3-auth-right { padding: 20px 16px 22px; }
 }
 
 /* ============================================================
