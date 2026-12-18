@@ -1,7 +1,14 @@
 {% extends "base.html" %}
 {% block title %}统计看板 · 食安慧眼{% endblock %}
 {% block body %}
+{# ============================================================
+   质量看板页
+   页面结构：页头（标题 + 3D 水果环装饰）→ 四张汇总卡 #summary（JS 动态生成）
+            → 四个图表容器 #c1~#c4（ECharts 绘制）→ 底部读数说明
+   数据来源：页面底部脚本请求 GET /api/stats 拿到统计 JSON，再一次性画四张图。
+   ============================================================ #}
 <div class="app-page stats-page">
+  {# ---------- 页头 ---------- #}
   <header class="stats-hero">
     <div class="stats-hero-copy">
       <h1>质量看板</h1>
@@ -31,8 +38,10 @@
     </div>
   </header>
 
+  {# ---------- 汇总卡容器：先放一个占位卡，JS 拿到数据后替换成 4 张卡 ---------- #}
   <div class="section-heading"><div><h2>质量数据总览</h2></div><a class="section-link" href="{{ url_for('records_page') }}">查看检测台账 <span>→</span></a></div>
   <div class="chips dashboard-summary" id="summary"><div class="chip"><span class="metric-icon">◌</span><b>—</b><span>汇总加载中</span><small>正在同步检测数据</small></div></div>
+  {# ---------- 四个图表：c1 检测量趋势、c2 状态分布、c3 食材不合格率、c4 供应商不合格率 ---------- #}
   <div class="grid-2 dashboard-grid">
     <div class="card chart-card cc1 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon">⌁</span><div><h3>检测量与异常变化</h3><small>近 14 天 · 每日检测与不合格记录</small></div></div><div id="c1" class="chart"></div></div>
     <div class="card chart-card cc2 v4-tilt" data-tilt="3"><div class="chart-heading"><span class="chart-icon">◔</span><div><h3>检测状态分布</h3><small>已记录结果按状态分类</small></div></div><div id="c2" class="chart"></div></div>
@@ -47,10 +56,17 @@
 
 {% block scripts %}
 <script>
-const CHARTS = ['c1', 'c2', 'c3', 'c4'];
-let LAST = null;
+/* 质量看板页内联脚本
+   流程：请求 /api/stats 拿统计数据 → 生成 4 张汇总卡（数字滚动）→ 画 4 张 ECharts 图
+   切换深浅色主题后会重新画一遍图（因为图表颜色直接写在配置里）。 */
+
+/* ---------- 全局变量与小工具 ---------- */
+const CHARTS = ['c1', 'c2', 'c3', 'c4'];   // 四个图表容器的 id
+let LAST = null;                            // 最近一次拿到的统计数据（切主题时重画用）
+// 是否开启了"减少动态效果"
 const REDUCE = (() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 
+// 按当前主题返回一整套图表配色（浅色 / 深色各一套）
 function tokens() {
   const light = document.documentElement.dataset.theme === 'light';
   if (light) return {
@@ -65,6 +81,7 @@ function tokens() {
   };
 }
 
+// 汇总卡上的四个小图标（内联 SVG）
 const ICON = {
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12.4h16M4 17.8h9"/></svg>',
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.6 4.6L19 7.6"/></svg>',
@@ -72,6 +89,7 @@ const ICON = {
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.2v5.1l3.3 2"/></svg>'
 };
 
+// 数字从 0 滚动到目标值（950ms，先快后慢）
 function countUp(el, target) {
   if (!el) return;
   if (REDUCE || !target) { el.textContent = String(target || 0); return; }
@@ -84,10 +102,14 @@ function countUp(el, target) {
   requestAnimationFrame(tick);
 }
 
+/* ---------- 画全部四张图 ----------
+   d 是 /api/stats 返回的数据：{ summary, trend:{days,total,fail}, status:[{name,value}], food:[...], supplier:[...] } */
 function draw(d) {
   const T = tokens();
+  // 先把这四个容器上已有的图表实例销毁，避免重复 init 出错
   CHARTS.forEach(id => { const el = document.getElementById(id); const i = echarts.getInstanceByDom(el); if (i) i.dispose(); });
 
+  // 四张图共用的坐标轴、悬浮提示、动画配置
   const AXIS = {
     axisLine:{ lineStyle:{ color:T.line } },
     axisLabel:{ color:T.dim, fontSize:14 },
@@ -104,6 +126,7 @@ function draw(d) {
   const grad = (a, b) => new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset:0, color:a}, {offset:1, color:b}]);
   const ANIM = REDUCE ? { animation: false } : { animationDuration: 950, animationEasing: 'cubicOut' };
 
+  // 图 1：检测量趋势（柱 = 每天检测量，折线 = 每天不合格数）
   echarts.init(document.getElementById('c1')).setOption({
     ...BASE, ...ANIM,
     legend:{ top:6, right:8, itemWidth:14, itemHeight:8, textStyle:{ color:T.dim, fontSize:14 } },
@@ -120,6 +143,7 @@ function draw(d) {
     ]
   });
 
+  // 图 2：状态分布环形图（合格绿 / 不合格红 / 待复核橙），圆心显示总数
   const total = d.status.reduce((a, s) => a + (Number(s.value) || 0), 0);
   echarts.init(document.getElementById('c2')).setOption({
     ...BASE, ...ANIM,
@@ -138,6 +162,7 @@ function draw(d) {
       labelLine:{ length:8, length2:10, lineStyle:{ color:T.split } } }]
   });
 
+  // 图 3：各食材的不合格率（不合格数 ÷ 该食材总数 × 100）
   const foods = d.food.map(x => x.food_cn || x.food);
   const frate = d.food.map(x => x.total ? +(x.fail / x.total * 100).toFixed(1) : 0);
   echarts.init(document.getElementById('c3')).setOption({
@@ -152,6 +177,7 @@ function draw(d) {
       label:{ show:true, position:'top', color:T.red, fontSize:14, formatter:'{c}%' } }]
   });
 
+  // 图 4：各供应商的不合格率（算法同图 3，换成按供应商汇总）
   const sup = d.supplier.map(x => x.supplier);
   const srate = d.supplier.map(x => x.total ? +(x.fail / x.total * 100).toFixed(1) : 0);
   echarts.init(document.getElementById('c4')).setOption({
@@ -167,9 +193,11 @@ function draw(d) {
   });
 }
 
+/* ---------- 页面加载后：请求数据 → 渲染汇总卡 → 画图 ---------- */
 fetch('/api/stats').then(r => r.json()).then(d => {
   LAST = d;
   const s = d.summary;
+  // 四张汇总卡的定义：总数 / 合格 / 不合格 / 待复核
   const cards = [
     { cls: '',     icon: ICON.list,  val: s.total || 0,     name: '总检测', small: '已写入台账的检测记录' },
     { cls: 'ok',   icon: ICON.check, val: s['合格'] || 0,   name: '合格',   small: '模型判断为新鲜的记录' },
@@ -191,6 +219,7 @@ fetch('/api/stats').then(r => r.json()).then(d => {
   document.getElementById('summary').innerHTML = '<div class="alert">暂时无法加载统计数据，请刷新页面后重试。</div>';
 });
 
+// 主题切换后按新配色重画；窗口大小变化时让图表跟着缩放
 window.addEventListener('themechange', () => { if (LAST) draw(LAST); });
 window.addEventListener('resize', () => CHARTS.forEach(id => {
   const el = document.getElementById(id); const i = echarts.getInstanceByDom(el); if (i) i.resize();

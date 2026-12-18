@@ -1,42 +1,67 @@
-/* 食安慧眼 · 全站公共交互：深浅色、导出确认弹窗、滚动显现、顶栏阴影、数字滚动、自定义下拉框、轻提示 */
+/* 食安慧眼 · 全站公共交互脚本
+   每个页面底部都会加载这个文件，负责 7 件事：
+   1. 深浅色主题切换
+   2. "导出"确认弹窗
+   3. 元素滚动到可视区时淡入（[data-reveal]）
+   4. 顶栏滚动后加阴影
+   5. 指标数字从 0 滚动到目标值（.v3-stat b）
+   6. 把浏览器原生 <select> 美化成统一风格的下拉菜单
+   7. 轻提示函数 window.shToast(msg, kind) */
 (function () {
-  // 深浅色
-  var KEY = 'shian-theme';
-  var root = document.documentElement;
-  var btn = document.getElementById('themeBtn');
-  function paint() {
-    if (!btn) return;
-    btn.textContent = root.dataset.theme === 'light' ? '☾' : '☀';
-  }
-  if (btn) {
-    btn.addEventListener('click', function () {
-      var t = root.dataset.theme === 'light' ? 'dark' : 'light';
-      root.dataset.theme = t;
-      try { localStorage.setItem(KEY, t); } catch (e) {}
-      paint();
-      window.dispatchEvent(new CustomEvent('themechange', { detail: t }));
-    });
-    paint();
+
+  /* ============================================================
+     一、深浅色主题切换
+     主题值写在 <html data-theme="light|dark"> 上，具体颜色都由 CSS 变量控制。
+     点按钮 → 切换属性 → 记到 localStorage → 通知其他脚本（themechange 事件）。
+     ============================================================ */
+  const THEME_KEY = 'shian-theme';
+  const root = document.documentElement;
+  const themeBtn = document.getElementById('themeBtn');
+
+  function paintThemeBtn() {
+    if (themeBtn) themeBtn.textContent = root.dataset.theme === 'light' ? '☾' : '☀';
   }
 
-  // 导出确认（打开时记住焦点、设焦点在弹窗内、Esc 关闭后把焦点还回去）
-  var mask = document.getElementById('exportMask');
-  var okBtn = document.getElementById('exportOk');
-  var cancelBtn = document.getElementById('exportCancel');
-  var exportMeta = document.querySelector('meta[name="export-url"]');
-  var exportUrl = exportMeta ? exportMeta.content : '/records.csv';
-  var lastFocus = null;
-  function closeDlg() {
+  if (themeBtn) {
+    themeBtn.addEventListener('click', () => {
+      const next = root.dataset.theme === 'light' ? 'dark' : 'light';
+      root.dataset.theme = next;
+      try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* 忽略存储失败 */ }
+      paintThemeBtn();
+      window.dispatchEvent(new CustomEvent('themechange', { detail: next }));
+    });
+    paintThemeBtn();
+  }
+
+  /* ============================================================
+     二、导出确认弹窗
+     任何带 data-export="/xxx.csv" 的按钮都会弹出确认框，点"确认下载"才跳转下载。
+     为了键盘用户也能用：
+       - 打开时记住原来焦点在哪，把焦点移到"确认下载"
+       - Tab / Shift+Tab 只在两个按钮之间循环
+       - Esc、点遮罩、点"取消"都会关闭，并把焦点还给原来的按钮
+     ============================================================ */
+  const mask = document.getElementById('exportMask');
+  const okBtn = document.getElementById('exportOk');
+  const cancelBtn = document.getElementById('exportCancel');
+  const exportMeta = document.querySelector('meta[name="export-url"]');
+  let exportUrl = exportMeta ? exportMeta.content : '/records.csv';
+  let lastFocused = null;
+
+  function closeExportDialog() {
     if (!mask || !mask.classList.contains('on')) return;
     mask.classList.remove('on');
     mask.setAttribute('aria-hidden', 'true');
-    if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
+    if (lastFocused && lastFocused.focus) {
+      try { lastFocused.focus(); } catch (e) { /* 忽略 */ }
+    }
   }
-  document.querySelectorAll('[data-export]').forEach(function (t) {
-    t.addEventListener('click', function (e) {
+
+  document.querySelectorAll('[data-export]').forEach(btn => {
+    btn.addEventListener('click', e => {
       e.preventDefault();
-      exportUrl = t.dataset.export || exportUrl;
-      lastFocus = document.activeElement;
+      exportUrl = btn.dataset.export || exportUrl;
+      lastFocused = document.activeElement;
       if (mask) {
         mask.classList.add('on');
         mask.setAttribute('aria-hidden', 'false');
@@ -44,137 +69,184 @@
       }
     });
   });
-  if (cancelBtn) cancelBtn.addEventListener('click', closeDlg);
-  if (mask) mask.addEventListener('click', function (e) { if (e.target === mask) closeDlg(); });
-  if (okBtn) okBtn.addEventListener('click', function () {
-    closeDlg();
+
+  if (cancelBtn) cancelBtn.addEventListener('click', closeExportDialog);
+  if (mask) mask.addEventListener('click', e => { if (e.target === mask) closeExportDialog(); });
+  if (okBtn) okBtn.addEventListener('click', () => {
+    closeExportDialog();
     window.location.href = exportUrl;
   });
-  document.addEventListener('keydown', function (e) {
+
+  document.addEventListener('keydown', e => {
     if (!mask || !mask.classList.contains('on')) return;
-    if (e.key === 'Escape') { closeDlg(); return; }
-    if (e.key === 'Tab') {
-      var focusable = [cancelBtn, okBtn].filter(function (el) { return el && !el.disabled; });
-      if (!focusable.length) return;
-      var idx = focusable.indexOf(document.activeElement);
-      e.preventDefault();
-      var next = e.shiftKey ? focusable[(idx - 1 + focusable.length) % focusable.length]
-                            : focusable[(idx + 1) % focusable.length];
-      next.focus();
-    }
+    if (e.key === 'Escape') { closeExportDialog(); return; }
+    if (e.key !== 'Tab') return;
+    const buttons = [cancelBtn, okBtn].filter(b => b && !b.disabled);
+    if (!buttons.length) return;
+    const i = buttons.indexOf(document.activeElement);
+    const next = e.shiftKey
+      ? buttons[(i - 1 + buttons.length) % buttons.length]
+      : buttons[(i + 1) % buttons.length];
+    e.preventDefault();
+    next.focus();
   });
 
-  // 滚动显现
-  var items = document.querySelectorAll('[data-reveal]');
-  if ('IntersectionObserver' in window && items.length) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
-      });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-    items.forEach(function (el) { io.observe(el); });
-  } else {
-    items.forEach(function (el) { el.classList.add('in'); });
+  /* ============================================================
+     三、滚动显现
+     带 [data-reveal] 的元素进入视口时加 .in 类（CSS 里负责从透明/下移变出来）。
+     用 IntersectionObserver 监听，出现一次后就取消监听；老浏览器直接显示。
+     ============================================================ */
+  const revealEls = document.querySelectorAll('[data-reveal]');
+  if (revealEls.length) {
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(en => {
+          if (!en.isIntersecting) return;
+          en.target.classList.add('in');
+          observer.unobserve(en.target);
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+      revealEls.forEach(el => observer.observe(el));
+    } else {
+      revealEls.forEach(el => el.classList.add('in'));
+    }
   }
 
-  // 顶栏滚动阴影
-  var top = document.querySelector('.v3-top');
-  if (top) {
-    var onScroll = function () { top.classList.toggle('is-scrolled', window.scrollY > 8); };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
+  /* ============================================================
+     四、顶栏滚动阴影
+     页面往下滚超过 8px 时给顶栏加 .is-scrolled，出现阴影。
+     ============================================================ */
+  const topbar = document.querySelector('.v3-top');
+  if (topbar) {
+    const updateShadow = () => topbar.classList.toggle('is-scrolled', window.scrollY > 8);
+    window.addEventListener('scroll', updateShadow, { passive: true });
+    updateShadow();
   }
 
-  // 指标数字滚动
+  /* ============================================================
+     五、指标数字滚动
+     把形如 "98.6%" 的文本从 0 慢慢加到 98.6%，只替换数字部分，前后文字不动。
+     缓动公式 1 - (1-p)^3（先快后慢），900 毫秒跑完；1.4 秒后兜底显示真实值。
+     这个函数也挂到 window.shCountUp，v4.js 的数字滚动会直接复用它。
+     ============================================================ */
   function animateNumber(el) {
-    var node = el.firstChild;
-    if (!node || node.nodeType !== 3) return;
-    var raw = node.nodeValue;
-    var m = raw.match(/\d+(?:\.\d+)?/);
-    if (!m) return;
-    var target = parseFloat(m[0]);
-    var dec = (m[0].split('.')[1] || '').length;
-    var t0 = performance.now();
-    var done = false;
-    function settle() { if (!done) { done = true; node.nodeValue = raw; } }
+    const textNode = el.firstChild;
+    if (!textNode || textNode.nodeType !== 3) return;   // 只处理纯文本开头的情况
+    const raw = textNode.nodeValue;
+    const match = raw.match(/\d+(?:\.\d+)?/);
+    if (!match) return;
+
+    const target = parseFloat(match[0]);
+    const decimals = (match[0].split('.')[1] || '').length;   // 保留原小数位数
+    const startTime = performance.now();
+    let finished = false;
+
+    function finish() {
+      if (finished) return;
+      finished = true;
+      textNode.nodeValue = raw;
+    }
     function tick(now) {
-      if (done) return;
-      var p = Math.min(1, Math.max(0, (now - t0) / 900));
-      var v = target * (1 - Math.pow(1 - p, 3));
-      node.nodeValue = raw.replace(m[0], v.toFixed(dec));
-      if (p < 1) requestAnimationFrame(tick); else settle();
+      if (finished) return;
+      const progress = Math.min(1, Math.max(0, (now - startTime) / 900));
+      const value = target * (1 - Math.pow(1 - progress, 3));
+      textNode.nodeValue = raw.replace(match[0], value.toFixed(decimals));
+      if (progress < 1) requestAnimationFrame(tick); else finish();
     }
     requestAnimationFrame(tick);
-    setTimeout(settle, 1400);
+    setTimeout(finish, 1400);
   }
-  var nums = document.querySelectorAll('.v3-stat b');
-  if ('IntersectionObserver' in window && nums.length) {
-    var io2 = new IntersectionObserver(function (es) {
-      es.forEach(function (en) { if (en.isIntersecting) { animateNumber(en.target); io2.unobserve(en.target); } });
+  window.shCountUp = animateNumber;
+
+  const statNums = document.querySelectorAll('.v3-stat b');
+  if (statNums.length && 'IntersectionObserver' in window) {
+    const numObserver = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        animateNumber(en.target);
+        numObserver.unobserve(en.target);
+      });
     }, { threshold: 0.5 });
-    nums.forEach(function (n) { io2.observe(n); });
+    statNums.forEach(n => numObserver.observe(n));
   }
 
-  // 下拉框换成统一的自定义菜单
-  function closeAll(except) {
-    document.querySelectorAll('.v3-select.open').forEach(function (w) {
-      if (w !== except) w.classList.remove('open');
-    });
+  /* ============================================================
+     六、自定义下拉框
+     原生 <select> 样式各浏览器不统一，这里统一换成"按钮 + 菜单"：
+       - 在原 select 外面包一层 .v3-select，把 select 藏起来（CSS 隐藏）
+       - 用户点菜单项时，改回原 select 的 value，并派发 change 事件
+       - 页面原本监听 select change 的代码不用改
+     多选 select、禁用 select 不处理。
+     ============================================================ */
+  function closeAllSelects() {
+    document.querySelectorAll('.v3-select.open').forEach(w => w.classList.remove('open'));
   }
-  function buildSelect(sel) {
-    if (sel.dataset.v3 || sel.multiple || sel.disabled) return;
-    sel.dataset.v3 = '1';
-    var wrap = document.createElement('div');
+
+  function buildSelect(select) {
+    if (select.dataset.v3 || select.multiple || select.disabled) return;
+    select.dataset.v3 = '1';
+
+    // 1) 包一层容器：<div class="v3-select"><select/><button/><div class="menu"/></div>
+    const wrap = document.createElement('div');
     wrap.className = 'v3-select';
-    sel.parentNode.insertBefore(wrap, sel);
-    wrap.appendChild(sel);
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'v3-select-btn';
-    btn.innerHTML = '<span></span><i></i>';
-    var menu = document.createElement('div');
-    menu.className = 'v3-select-menu';
-    wrap.appendChild(btn);
-    wrap.appendChild(menu);
+    select.parentNode.insertBefore(wrap, select);
+    wrap.appendChild(select);
 
-    function paint() {
-      var cur = sel.options[sel.selectedIndex];
-      btn.firstChild.textContent = cur ? cur.text : '';
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'v3-select-btn';
+    trigger.innerHTML = '<span></span><i></i>';
+
+    const menu = document.createElement('div');
+    menu.className = 'v3-select-menu';
+    wrap.append(trigger, menu);
+
+    // 2) 按当前 select 的选项重画按钮文字和菜单
+    function render() {
+      const current = select.options[select.selectedIndex];
+      trigger.firstChild.textContent = current ? current.text : '';
       menu.innerHTML = '';
-      Array.prototype.forEach.call(sel.options, function (o) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = o.text;
-        if (o.value === sel.value) b.setAttribute('aria-selected', 'true');
-        b.addEventListener('click', function () {
-          sel.value = o.value;
-          sel.dispatchEvent(new Event('change', { bubbles: true }));
+      Array.from(select.options).forEach(opt => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.textContent = opt.text;
+        if (opt.value === select.value) item.setAttribute('aria-selected', 'true');
+        item.addEventListener('click', () => {
+          select.value = opt.value;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
           wrap.classList.remove('open');
-          paint();
+          render();
         });
-        menu.appendChild(b);
+        menu.appendChild(item);
       });
     }
-    btn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      closeAll(wrap);
-      wrap.classList.toggle('open');
-    });
-    sel.addEventListener('change', paint);
-    paint();
-  }
-  document.querySelectorAll('select').forEach(buildSelect);
-  document.addEventListener('click', function () { closeAll(null); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
 
-  // 轻提示
-  var toastEl = document.getElementById('shToast');
-  var toastT = null;
+    trigger.addEventListener('click', e => {
+      e.stopPropagation();
+      const willOpen = !wrap.classList.contains('open');
+      closeAllSelects();
+      wrap.classList.toggle('open', willOpen);
+    });
+    select.addEventListener('change', render);
+    render();
+  }
+
+  document.querySelectorAll('select').forEach(buildSelect);
+  document.addEventListener('click', () => closeAllSelects());
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAllSelects(); });
+
+  /* ============================================================
+     七、轻提示 shToast(msg, kind)
+     kind 可传 'ok' / 'bad' / 'warn'，不传就是默认配色；2.6 秒后自动消失。
+     ============================================================ */
+  const toastEl = document.getElementById('shToast');
+  let toastTimer = null;
+
   window.shToast = function (msg, kind) {
     if (!toastEl) return;
     toastEl.textContent = msg;
     toastEl.className = 'sh-toast on' + (kind ? ' ' + kind : '');
-    clearTimeout(toastT);
-    toastT = setTimeout(function () { toastEl.className = 'sh-toast'; }, 2600);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.className = 'sh-toast'; }, 2600);
   };
 })();

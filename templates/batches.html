@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% block title %}到货批次 · 食安慧眼{% endblock %}
 {% block body %}
+{# ============================================================
+   到货批次页（纯服务端渲染，没有页面专属 JS）
+   上半部分：全部批次表格（每个批次的检测数量与合格/不合格/待复核分布）
+   下半部分：新建到货批次表单（POST /batch/new，带隐藏域 _csrf）
+   ============================================================ #}
 <div class="app-page batches-page">
   <header class="page4-head">
     <div>
@@ -18,6 +23,7 @@
     <span class="batches-count">共 {{ total }} 个批次</span>
   </div>
 
+  {# ---------- 全部批次表格：点"用此批次检测"会跳到首页并自动选中该批次 ---------- #}
   <section class="card batches-card">
     <div class="batches-table-wrap">
       <table class="table batches-table">
@@ -47,6 +53,7 @@
     </div>
   </section>
 
+  {# ---------- 新建批次表单：批次编码、供应商、品类、到货日期 ---------- #}
   <section class="card batches-create">
     <h3>新建到货批次</h3>
     <form class="batches-form" method="post" action="{{ url_for('new_batch') }}">

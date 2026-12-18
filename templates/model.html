@@ -1,7 +1,18 @@
 {% extends "base.html" %}
 {% block title %}模型说明 · 食安慧眼{% endblock %}
 {% block body %}
+{# ============================================================
+   模型说明页
+   这是一页"讲故事 + 看图表"的静态说明页，分成 5 个大区域：
+   1. 深色首屏：一句话结论 + 4 个关键指标
+   2. 数据集：规模与划分表格、各类样本量条形图
+   3. 四个模型对比 + 为什么部署选小模型
+   4. 把模型拆开看（#model-lab）：混淆矩阵、训练回放、特征地图（由 lab.js 用 ECharts 画）
+   5. 训练做对的两件事 / 上线流程 / 模型的局限
+   本页不需要任何用户输入，只有底部一个小脚本让进度条"滚到眼前才长出来"。
+   ============================================================ #}
 
+{# ---------- 一、深色首屏：结论 + 四个数字 ---------- #}
 <div class="v3-dark">
   <div class="v3-dark-in">
     <section class="v3-hero-dark">
@@ -16,6 +27,7 @@
       <div class="v3-stat"><b>4.98<small>ms</small></b><span>单张推理耗时</span></div>
     </div>
 
+    {# ---------- 二、数据集：左边表格说划分，右边条形图说每类样本量 ---------- #}
     <section class="v3-sec" style="padding:72px 0 96px">
       <div class="v3-sec-head">
         <div>
@@ -53,6 +65,7 @@
   </div>
 </div>
 
+{# ---------- 三、浅色区域：模型对比表 + 选型理由 ---------- #}
 <div class="v3-main">
   <section class="v3-sec" style="padding-top:80px">
     <div class="v3-sec-head">
@@ -91,6 +104,11 @@
     </div>
   </section>
 
+  {# ---------- 四、可解释性实验室（#model-lab）----------
+       三张图都只放一个空容器，lab.js 读取 eval.json / atlas.json 后往里面画：
+         #labCm    混淆矩阵热力图（上方 #labCmMeta 放一行小指标）
+         #labHist  训练回放折线图（#labHistPlay 按钮、#labHistCap 文字说明）
+         #labAtlas 特征地图散点图（两个切换按钮 + 右下 #labAtlasSide 详情栏） #}
   <section class="v3-sec" id="model-lab" style="padding-top:24px">
     <div class="v3-sec-head">
       <div>
@@ -133,6 +151,7 @@
   </section>
 </div>
 
+{# ---------- 五、第二个深色区域：训练经验、上线流程、能力边界 ---------- #}
 <div class="v3-dark" style="margin-top:80px">
   <div class="v3-dark-in">
     <section class="v3-sec" style="padding-top:80px">
@@ -219,22 +238,27 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='lab.js', v=asset_v) }}"></script>
 <script>
+/* 让页面里所有进度条（.v3-meter .fill）滚动到眼前时再从 0 长到 data-w 指定的宽度。
+   每根条的最终宽度写在 HTML 的 data-w 属性里（如 data-w="96" 表示 96%）。
+   浏览器不支持 IntersectionObserver 就直接显示最终宽度。 */
 (function () {
-  var fills = document.querySelectorAll('.v3-meter .fill');
+  const fills = document.querySelectorAll('.v3-meter .fill');
+
   if (!('IntersectionObserver' in window)) {
-    fills.forEach(function (f) { f.style.width = f.dataset.w + '%'; });
+    fills.forEach(el => { el.style.width = el.dataset.w + '%'; });
     return;
   }
-  var io = new IntersectionObserver(function (entries) {
-    entries.forEach(function (en) {
-      if (en.isIntersecting) {
-        var el = en.target;
-        setTimeout(function () { el.style.width = el.dataset.w + '%'; }, 80);
-        io.unobserve(el);
-      }
+
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      const el = en.target;
+      setTimeout(() => { el.style.width = el.dataset.w + '%'; }, 80);   // 稍等一下，让过渡动画好看
+      observer.unobserve(el);
     });
   }, { threshold: 0.3 });
-  fills.forEach(function (f) { io.observe(f); });
+
+  fills.forEach(el => observer.observe(el));
 })();
 </script>
 {% endblock %}

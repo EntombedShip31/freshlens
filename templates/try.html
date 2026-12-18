@@ -1,6 +1,12 @@
 {% extends "base.html" %}
 {% block title %}单图检测 · 食安慧眼{% endblock %}
 {% block body %}
+{# ============================================================
+   单图检测页
+   用途：不写台账、不挂批次的"随手试一下"。
+   左栏：拖入 / 点击 / 粘贴一张图片，或者从底部两排自动滚动的样张里挑一张
+   右栏：检测结果卡（复用 detect.js 的 SH.renderResult）
+   ============================================================ #}
 <div class="v4-main">
   <header class="try4-hero">
     <h1>单图检测</h1>
@@ -11,7 +17,9 @@
   <div class="v3-err" style="margin-bottom:22px"><b>模型暂未就绪。</b>{% if engine_error %} {{ engine_error }}{% endif %}</div>
   {% endif %}
 
+  {# ---------- 左右两栏：左 = 放图，右 = 结果 ---------- #}
   <div class="try4-grid">
+    {# 左栏：拖拽上传框 + 预览图 + 样张跑马灯 #}
     <section class="card4">
       <h3>放进一张图</h3>
       <p class="sub">支持 JPG、PNG，也可以直接粘贴剪贴板里的截图</p>
@@ -24,6 +32,7 @@
       </div>
       <img id="preview" class="v3-preview" alt="待检测图片预览" hidden style="margin-top:16px">
 
+      {# 样张跑马灯：两行反向自动滚动，内容由 JS 随机打乱后填进来 #}
       {% if samples %}
       <div class="sample-strip">
         <div class="sample-head">
@@ -39,6 +48,7 @@
       {% endif %}
     </section>
 
+    {# 右栏：空状态提示 #empty，出结果后由 JS 把结果卡写进 #result #}
     <section class="card4" aria-live="polite">
       <h3>检测结果</h3>
       <p class="sub">品类、新鲜度、概率分布和模型关注的位置</p>
@@ -62,7 +72,11 @@ window.SH_STATIC = {{ url_for('static', filename='') | tojson }};
 </script>
 <script src="{{ url_for('static', filename='detect.js', v=asset_v) }}"></script>
 <script>
+/* 单图检测页内联脚本
+   支持四种放图方式：点击选择、拖入文件、Ctrl+V 粘贴截图、点/拖底部样张。
+   每次只检测一张（busy 锁防止重复触发），结果统一交给 detect.js 的 SH.renderResult 渲染。 */
 (function () {
+  /* ---------- 常用元素与状态 ---------- */
   const fileInput = document.getElementById('file');
   const preview = document.getElementById('preview');
   const drop = document.getElementById('drop');
@@ -73,6 +87,7 @@ window.SH_STATIC = {{ url_for('static', filename='') | tojson }};
   let busy = false;
   let currentThumb = null;
 
+  /* ---------- 界面小工具：换预览图、记录当前选中的样张、切换"分析中"占位 ---------- */
   function setPreview(url, name) {
     preview.src = url;
     preview.hidden = false;
@@ -94,6 +109,8 @@ window.SH_STATIC = {{ url_for('static', filename='') | tojson }};
     }
   }
 
+  /* ---------- 核心：检测一个本地文件 ----------
+     truth 是样张的人工标注（本地文件没有，传 null），有的话结果卡会显示"和人工标注是否一致" */
   async function runFile(file, truth, thumb) {
     if (busy || !file) return;
     markThumb(thumb || null);
@@ -120,6 +137,7 @@ window.SH_STATIC = {{ url_for('static', filename='') | tojson }};
     }
   }
 
+  // 检测一张样张（样张只有 URL：先用 SH.fileFromUrl 下载成 File，再走 runFile）
   async function runUrl(url, name, truth, thumb) {
     if (busy) return;
     markThumb(thumb || null);
@@ -166,7 +184,8 @@ window.SH_STATIC = {{ url_for('static', filename='') | tojson }};
   /* ---------- 页面内样张跑马灯：全部样张随机、两行反向缓慢滚动 ---------- */
   if (marquee && window.SH_SAMPLES && window.SH_SAMPLES.length) {
     const samples = window.SH_SAMPLES.slice();
-    for (let i = samples.length - 1; i > 0; i--) {           // 每次打开都重新随机打乱
+    // Fisher–Yates 洗牌算法：每次打开页面样张顺序都不一样
+    for (let i = samples.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = samples[i]; samples[i] = samples[j]; samples[j] = tmp;
     }

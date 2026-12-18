@@ -1,7 +1,20 @@
 {% extends "base.html" %}
 {% block title %}注册 · 食安慧眼{% endblock %}
 {% block body %}
+{# ============================================================
+   注册页
+   左侧：宣传文案 + 水果舞台（和登录页一样）
+   右侧：注册表单，从上到下依次是
+     1. 三步进度条（邮箱 → 验证码 → 密码）
+     2. 顶部错误/成功提示条 #authNotice
+     3. 邮箱输入框
+     4. 拼图滑块人机验证 #captchaBox（点"发送验证码"后出现）
+     5. 6 格验证码输入 .code-boxes + "发送验证码"按钮
+     6. 设置密码 / 再次输入密码
+   所有交互逻辑都在 auth.js。
+   ============================================================ #}
 <section class="v3-auth auth-v8">
+  {# ---------- 左栏：文案 + 水果舞台 ---------- #}
   <div class="v3-auth-left">
     <div class="v3-auth-copy">
       <h1>开一个<br><em>工作台账号</em></h1>
@@ -21,12 +34,14 @@
       <img class="s-potato" data-fruit="potato" draggable="false" src="{{ url_for('static', filename='img/produce/potato.webp') }}" alt="">
     </div>
   </div>
+  {# ---------- 右栏：注册表单 ---------- #}
   <div class="v3-auth-right">
     <div class="v3-auth-card auth-card auth-card-wide">
       <div class="auth-head">
         <h2>注册</h2>
         <p class="sub">用邮箱创建回问主站账号，注册成功会自动登录。</p>
       </div>
+      {# 顶部三步进度条：auth.js 的 updateSteps() 会根据填写情况切换 is-done / is-active 类 #}
       <ol class="auth-steps" aria-label="注册步骤">
         <li class="is-active" data-step="1"><span class="step-n">01</span>邮箱</li>
         <li data-step="2"><span class="step-n">02</span>验证码</li>
@@ -45,6 +60,7 @@
           </div>
           <p class="auth-hint err" data-err="email"{% if not field_errors.get('email') %} hidden{% endif %}>{{ field_errors.get('email') or '' }}</p>
         </div>
+        {# 拼图滑块人机验证：默认隐藏，点"发送验证码"且邮箱合法时才展开 #}
         <div class="auth-captcha" id="captchaBox" hidden>
           <div class="captcha-head">
             <b>拖动果块，对齐缺口</b>
@@ -71,6 +87,7 @@
             <label for="codeBox1">邮箱验证码</label>
             <button class="auth-send" type="button" id="sendCode">发送验证码</button>
           </div>
+          {# 6 格验证码：6 个单字符输入框，输入的值会自动同步到上面的隐藏域 #code #}
           <div class="code-boxes">
             {% for i in range(6) %}
             <input id="codeBox{{ i + 1 }}" class="code-box" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="{{ 'one-time-code' if i == 0 else 'off' }}" aria-label="第 {{ i + 1 }} 位验证码" value="{{ code[i] if code and i < (code|length) else '' }}">

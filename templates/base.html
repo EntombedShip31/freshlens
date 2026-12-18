@@ -8,16 +8,29 @@
   <meta name="theme-color" content="#0B7A43">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="export-url" content="{{ url_for('records_csv') }}">
+  {# 两个同步脚本放在 CSS 之前：theme-init 先决定深/浅色，避免页面闪白；csrf 给后面的 fetch 请求带令牌 #}
   <script src="{{ url_for('static', filename='theme-init.js', v=asset_v) }}"></script>
   <script src="{{ url_for('static', filename='csrf.js', v=asset_v) }}"></script>
+  {# 四个样式按顺序叠加：基础 → v4 视觉升级 → 模型实验室 → 补丁（越后优先级越高） #}
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=asset_v) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='v4.css', v=asset_v) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='lab.css', v=asset_v) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='fix.css', v=asset_v) }}">
 </head>
 <body class="{% if request.endpoint == 'login' %}page-login{% endif %}">
+{# ============================================================
+   全站母版（所有页面都套这层壳）
+   结构自上而下：
+   1. <head> 里两个同步脚本：theme-init.js 先定主题防闪白，csrf.js 负责给写请求带 CSRF 令牌
+   2. <header> 顶部导航栏：logo + 菜单 + 主题切换 + 登录状态
+   3. <main> 页面主体：具体页面在 {% block body %} 里填空
+   4. <footer> 页脚：链接、二维码、版权
+   5. 底部弹窗（导出）与轻提示（toast），任何页面都能用
+   6. 脚本区：vendor 第三方库 → base.js 公共函数 → v4.js 动效 → 各页自己的脚本
+   ============================================================ #}
 <i class="v4-progress" id="v4Progress" aria-hidden="true"></i>
 
+{# ---------- 1. 顶部导航：左边 logo，中间菜单（登录后才显示），右边用户/导出/登录 ---------- #}
 <header class="v3-top">
   <a class="v3-brand" href="{{ url_for('upload_page') }}" aria-label="食安慧眼">
     <img class="v3-brand-logo" src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="32" height="32">
@@ -52,10 +65,12 @@
   </div>
 </header>
 
+{# ---------- 2. 页面主体：每个子页面在这里用自己的内容替换 ---------- #}
 <main class="{% if request.endpoint in ['login', 'register'] %}main-auth{% endif %}">
   {% block body %}{% endblock %}
 </main>
 
+{# ---------- 3. 页脚：品牌简介 + 两列链接 + 二维码 + 底栏版权 ---------- #}
 <footer class="v3-foot">
   <div class="v3-foot-glow" aria-hidden="true"></div>
   <div class="v3-foot-in">
@@ -104,6 +119,7 @@
   </div>
 </footer>
 
+{# ---------- 4. 导出确认弹窗：点导航栏"导出"时由 base.js 打开，确认后下载 CSV ---------- #}
 <div class="v3-mask" id="exportMask" role="dialog" aria-modal="true" aria-labelledby="exportTitle" aria-hidden="true">
   <div class="v3-dlg">
     <h3 id="exportTitle">导出检测台账</h3>
@@ -117,6 +133,13 @@
 
 <div class="sh-toast" id="shToast" role="status" aria-live="polite"></div>
 
+{# ---------- 5. 全站轻提示 toast 已在上方：任何脚本调用 shToast('文字') 都会显示在这里 ---------- #}
+
+{# ---------- 6. 脚本加载顺序 ----------
+     第三方库（如 ECharts，仅需要的页面填 vendor_scripts）
+     → base.js  全站公共函数（提示、请求封装、数字滚动）
+     → v4.js    滚动淡入、3D 倾斜、转盘、进度条等动效
+     → 各页面自己的内联/外部脚本（填入 scripts） #}
 {% block vendor_scripts %}{% endblock %}
 <script src="{{ url_for('static', filename='base.js', v=asset_v) }}"></script>
 <script src="{{ url_for('static', filename='v4.js', v=asset_v) }}"></script>

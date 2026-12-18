@@ -1,7 +1,17 @@
 {% extends "base.html" %}
 {% block title %}样张库 · 食安慧眼{% endblock %}
+
+{# ============================================================
+   样张库页面
+   三块内容：
+   1. 顶部介绍 + 盲测挑战（随机抽一张图，用户先猜新鲜/变质，再看模型怎么答）
+   2. 左侧：筛选芯片 + 图片墙 + 分页（用 JS 做前端筛选和分页，不刷新页面）
+   3. 右侧：检测托盘（点图片 / 拖图片 / 拖本地文件进来，就调用后端模型出结果）
+   ============================================================ #}
 {% block body %}
 <div class="v4-main v4-wide">
+
+  {# ---------- 一、页面标题与统计 ---------- #}
   <header class="gal-hero">
     <h1>样张库</h1>
     <p>这里放着模型评估用的 {{ total }} 张测试集图片，按 6 种食材、新鲜与变质两类分好。点一张，或者把它拖进检测托盘，就能直接看到模型的判断，还能和人工标注对一对。</p>
@@ -17,7 +27,7 @@
   <div class="v3-err" style="margin-bottom:22px"><b>模型暂未就绪。</b>样张可以浏览和筛选，但暂时无法检测。请检查模型权重配置。</div>
   {% endif %}
 
-  <!-- 盲测挑战 -->
+  {# ---------- 二、盲测挑战：左边是说明和比分，右边是题目舞台 ---------- #}
   <section class="challenge" id="challenge" data-reveal>
     <div class="ch-copy">
       <h2>盲测挑战</h2>
@@ -43,9 +53,10 @@
     </div>
   </section>
 
-  <!-- 筛选 + 图墙 + 托盘 -->
+  {# ---------- 三、主区域：左边筛选+图片墙，右边检测托盘 ---------- #}
   <div class="gal-layout">
     <section>
+      {# 筛选工具条：按食材、按状态筛选 + 随机看一张 + 当前数量 #}
       <div class="gal-toolbar">
         <div class="gal-row" id="foodChips" role="group" aria-label="按食材筛选">
           <button type="button" class="chip4" data-food="" aria-pressed="true">全部食材</button>
@@ -62,6 +73,7 @@
         </div>
       </div>
 
+      {# 图片墙：所有卡片先由服务端渲染出来，data-* 上带着每张图的真实标注，JS 靠它筛选和检测 #}
       <div class="gal-wall" id="galWall">
         {% for it in items %}
         <figure class="gal-card" tabindex="0" draggable="true"
@@ -74,9 +86,11 @@
         {% endfor %}
       </div>
       <div class="gal-none" id="galNone" hidden>这个筛选条件下没有图片，换一个条件试试。</div>
+      {# 分页条由 JS 动态生成按钮 #}
       <nav class="pager4 gal-pager" id="galPager" aria-label="样张分页" hidden></nav>
     </section>
 
+    {# 检测托盘：窄屏下可以折叠/展开 #}
     <aside class="gal-tray" id="tray" aria-label="检测托盘">
       <div class="tray-head">
         <h3>检测托盘</h3>
@@ -99,6 +113,7 @@
 {% endblock %}
 
 {% block scripts %}
+{# 把后端数据交给前端 JS：食材中英文对照表、全部样张的信息（供盲测随机抽题用） #}
 <script>
 window.SH_FOOD_CN = {{ food_map | tojson }};
 window.GAL_ITEMS = [
@@ -108,23 +123,32 @@ window.GAL_ITEMS = [
 </script>
 <script src="{{ url_for('static', filename='detect.js', v=asset_v) }}"></script>
 <script>
+/* 样张库页面内联脚本
+   负责四件事：① 筛选与分页  ② 检测托盘（点击/拖拽出结果）
+              ③ 随机看一张  ④ 盲测挑战 */
 (function () {
+  /* ---------- 常用元素 ---------- */
   const wall = document.getElementById('galWall');
-  const cards = Array.prototype.slice.call(wall.querySelectorAll('.gal-card'));
+  const cards = Array.from(wall.querySelectorAll('.gal-card'));
   const countEl = document.getElementById('galCount');
   const noneEl = document.getElementById('galNone');
+  const pagerEl = document.getElementById('galPager');
   const tray = document.getElementById('tray');
   const trayToggle = document.getElementById('trayToggle');
   const trayDrop = document.getElementById('trayDrop');
-  const trayFile = document.getElementById('trayFile');
   const trayResult = document.getElementById('trayResult');
-  const GAL_PER_PAGE = 24;
-  const pagerEl = document.getElementById('galPager');
-  let filterFood = '', filterState = '';
-  let picked = null, busy = false;
-  let page = 1, filtered = cards;
+  const GAL_PER_PAGE = 24;        // 每页显示多少张
 
-  /* ---------------- 托盘展开/收起（窄屏） ---------------- */
+  let filterFood = '';            // 当前食材筛选（空 = 全部）
+  let filterState = '';           // 当前状态筛选（空 = 全部）
+  let filtered = cards;           // 筛选后的卡片列表
+  let page = 1;                   // 当前页码
+  let picked = null;              // 当前选中的卡片（加高亮用）
+  let busy = false;               // 是否正在检测中（防止重复点击）
+
+  /* ============================================================
+     一、检测托盘：窄屏下可折叠 / 展开
+     ============================================================ */
   function isNarrow() { return window.innerWidth <= 980; }
   function setTrayOpen(open) {
     tray.classList.toggle('collapsed', !open);
@@ -133,63 +157,74 @@ window.GAL_ITEMS = [
   }
   if (isNarrow()) setTrayOpen(false);
   trayToggle.addEventListener('click', () => setTrayOpen(tray.classList.contains('collapsed')));
-  window.addEventListener('resize', () => { document.body.classList.toggle('has-tray', isNarrow()); });
+  window.addEventListener('resize', () => document.body.classList.toggle('has-tray', isNarrow()));
 
-  /* ---------------- 筛选与分页 ---------------- */
+  /* ============================================================
+     二、筛选与分页（全部在前端完成，不刷新页面）
+     ============================================================ */
   const chips = document.querySelectorAll('.chip4');
-  function visibleCards() { return filtered; }
+
+  // 算分页条上要显示哪些页码：页数 ≤ 7 全部显示，否则首尾 + 当前页附近，中间用 null 代表省略号
   function pagerNumbers(cur, pages) {
-    if (pages <= 7) {
-      const all = [];
-      for (let i = 1; i <= pages; i++) all.push(i);
-      return all;
-    }
-    const set = new Set([1, pages, cur - 1, cur, cur + 1]);
-    if (cur <= 4) [2, 3, 4, 5].forEach(n => set.add(n));
-    if (cur >= pages - 3) [pages - 4, pages - 3, pages - 2, pages - 1].forEach(n => set.add(n));
-    const nums = Array.from(set).filter(n => n >= 1 && n <= pages).sort((a, b) => a - b);
-    const out = [];
+    if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+
+    const wanted = new Set([1, pages, cur - 1, cur, cur + 1]);
+    if (cur <= 4) [2, 3, 4, 5].forEach(n => wanted.add(n));
+    if (cur >= pages - 3) [pages - 4, pages - 3, pages - 2, pages - 1].forEach(n => wanted.add(n));
+
+    const nums = Array.from(wanted).filter(n => n >= 1 && n <= pages).sort((a, b) => a - b);
+    const result = [];
     nums.forEach((n, i) => {
-      if (i && n - nums[i - 1] > 1) out.push(null);
-      out.push(n);
+      if (i && n - nums[i - 1] > 1) result.push(null);   // 中间断了就插一个省略号
+      result.push(n);
     });
-    return out;
+    return result;
   }
-  function renderPager(total, pages) {
+
+  // 画出分页条按钮
+  function renderPager(pages) {
     if (!pagerEl) return;
     pagerEl.hidden = pages <= 1;
     if (pages <= 1) { pagerEl.innerHTML = ''; return; }
-    let html = '<span class="pager-info">第 ' + page + ' / ' + pages + ' 页</span><div class="pager-nav">';
-    html += page > 1
-      ? '<button type="button" class="pager-btn" data-page="' + (page - 1) + '">← 上一页</button>'
+
+    const prevBtn = page > 1
+      ? `<button type="button" class="pager-btn" data-page="${page - 1}">← 上一页</button>`
       : '<button type="button" class="pager-btn" disabled>← 上一页</button>';
-    pagerNumbers(page, pages).forEach(n => {
-      if (n === null) html += '<span class="pager-dots">…</span>';
-      else if (n === page) html += '<button type="button" class="pager-num is-on" aria-current="page" data-page="' + n + '">' + n + '</button>';
-      else html += '<button type="button" class="pager-num" data-page="' + n + '">' + n + '</button>';
-    });
-    html += page < pages
-      ? '<button type="button" class="pager-btn" data-page="' + (page + 1) + '">下一页 →</button>'
+    const nextBtn = page < pages
+      ? `<button type="button" class="pager-btn" data-page="${page + 1}">下一页 →</button>`
       : '<button type="button" class="pager-btn" disabled>下一页 →</button>';
-    html += '</div>';
-    pagerEl.innerHTML = html;
+    const numbers = pagerNumbers(page, pages).map(n => {
+      if (n === null) return '<span class="pager-dots">…</span>';
+      if (n === page) return `<button type="button" class="pager-num is-on" aria-current="page" data-page="${n}">${n}</button>`;
+      return `<button type="button" class="pager-num" data-page="${n}">${n}</button>`;
+    }).join('');
+
+    pagerEl.innerHTML = `<span class="pager-info">第 ${page} / ${pages} 页</span><div class="pager-nav">${prevBtn}${numbers}${nextBtn}</div>`;
   }
+
+  // 只显示当前页对应的卡片
   function renderPage() {
-    const total = filtered.length;
-    const pages = Math.max(1, Math.ceil(total / GAL_PER_PAGE));
+    const pages = Math.max(1, Math.ceil(filtered.length / GAL_PER_PAGE));
     page = Math.min(Math.max(page, 1), pages);
     const start = (page - 1) * GAL_PER_PAGE;
     const shown = new Set(filtered.slice(start, start + GAL_PER_PAGE));
     cards.forEach(c => { c.hidden = !shown.has(c); });
-    renderPager(total, pages);
+    renderPager(pages);
   }
+
+  // 按当前筛选条件过滤卡片，并回到第 1 页
   function applyFilter() {
-    filtered = cards.filter(c => (!filterFood || c.dataset.food === filterFood) && (!filterState || c.dataset.state === filterState));
+    filtered = cards.filter(c =>
+      (!filterFood || c.dataset.food === filterFood) &&
+      (!filterState || c.dataset.state === filterState)
+    );
     page = 1;
     countEl.innerHTML = '共 <b>' + filtered.length + '</b> 张';
     noneEl.hidden = filtered.length > 0;
     renderPage();
   }
+
+  // 点分页按钮：翻页并滚回工具栏位置
   if (pagerEl) pagerEl.addEventListener('click', e => {
     const btn = e.target.closest('[data-page]');
     if (!btn) return;
@@ -203,23 +238,28 @@ window.GAL_ITEMS = [
       window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
     }
   });
+
+  // 点筛选芯片：同一组里只有一个处于选中态
   chips.forEach(btn => btn.addEventListener('click', () => {
-    const group = btn.parentElement.id;
-    document.querySelectorAll('#' + group + ' .chip4').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-    if (group === 'foodChips') filterFood = btn.dataset.food;
+    const groupId = btn.parentElement.id;
+    document.querySelectorAll('#' + groupId + ' .chip4').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    if (groupId === 'foodChips') filterFood = btn.dataset.food;
     else filterState = btn.dataset.state;
     applyFilter();
   }));
 
-  /* ---------------- 托盘：显示与请求 ---------------- */
+  /* ============================================================
+     三、检测托盘：把选中的图片送去 /api/try，结果渲染到托盘里
+     ============================================================ */
+  // 托盘里重新放回"拖图片到这里"的空状态（并重新绑定文件选择）
   function trayIdleReset() {
     trayDrop.innerHTML = '<input type="file" id="trayFile" accept="image/*" hidden>' +
       '<div class="tray-idle" id="trayIdle"><b>把图片拖到这里</b><span>也可以点击选择本地图片</span></div>';
     bindTrayInput();
   }
   function bindTrayInput() {
-    const inp = document.getElementById('trayFile');
-    if (inp) inp.addEventListener('change', () => { if (inp.files[0]) analyzeLocal(inp.files[0]); });
+    const input = document.getElementById('trayFile');
+    if (input) input.addEventListener('change', () => { if (input.files[0]) analyzeLocal(input.files[0]); });
   }
   bindTrayInput();
 
@@ -228,8 +268,8 @@ window.GAL_ITEMS = [
       '<div class="tray-loading" id="trayLoading">正在分析…</div>';
   }
   function trayError(msg) {
-    const l = document.getElementById('trayLoading');
-    if (l) l.remove();
+    const loading = document.getElementById('trayLoading');
+    if (loading) loading.remove();
     const idle = document.getElementById('trayIdle');
     if (idle) idle.querySelector('span').textContent = msg || '这张图没检测成功，换一张试试';
   }
@@ -239,16 +279,22 @@ window.GAL_ITEMS = [
     if (picked) picked.classList.add('picked');
   }
 
+  // 清空托盘里的旧结果，准备开始新的一次检测
+  function startTrayAnalysis(previewUrl) {
+    if (isNarrow()) setTrayOpen(true);
+    trayShowImage(previewUrl);
+    trayResult.innerHTML = '';
+  }
+
+  // 检测样张（图片已经有 URL）
   async function analyzeUrl(info, card) {
     if (busy) return;
     busy = true;
     pickCard(card || null);
-    if (isNarrow()) setTrayOpen(true);
-    trayShowImage(info.url);
-    trayResult.innerHTML = '';
+    startTrayAnalysis(info.url);
     try {
-      const file = await SH.fileFromUrl(info.url, info.name);
-      const data = await SH.analyze(file);
+      const file = await SH.fileFromUrl(info.url, info.name);   // 先把图片下载成 File
+      const data = await SH.analyze(file);                      // 再上传识别
       if (!data.ok) throw new Error(data.error || '检测失败');
       const truth = info.cls ? { cls: info.cls, food: info.food, state: info.state } : null;
       SH.renderResult(trayResult, data, {
@@ -265,13 +311,12 @@ window.GAL_ITEMS = [
     }
   }
 
+  // 检测本地图片（用户从电脑选的文件或拖进来的文件）
   async function analyzeLocal(file) {
     if (busy || !file) return;
     busy = true;
     pickCard(null);
-    setTrayOpen(true);
-    trayShowImage(URL.createObjectURL(file));
-    trayResult.innerHTML = '';
+    startTrayAnalysis(URL.createObjectURL(file));
     try {
       const data = await SH.analyze(file);
       if (!data.ok) throw new Error(data.error || '检测失败');
@@ -287,10 +332,14 @@ window.GAL_ITEMS = [
     }
   }
 
-  /* ---------------- 图片墙交互：点击 / 拖动 / 键盘 ---------------- */
+  /* ============================================================
+     四、图片墙交互：点击 / 键盘回车空格 / 拖到上传区
+     ============================================================ */
+  // 从卡片的 data-* 属性拼出这张图的信息对象
   function infoFromCard(card) {
     return { cls: card.dataset.cls, food: card.dataset.food, state: card.dataset.state, name: card.dataset.name, url: card.dataset.url };
   }
+
   wall.addEventListener('click', e => {
     const card = e.target.closest('.gal-card');
     if (card) analyzeUrl(infoFromCard(card), card);
@@ -302,6 +351,7 @@ window.GAL_ITEMS = [
     e.preventDefault();
     analyzeUrl(infoFromCard(card), card);
   });
+  // 拖动卡片时，把图片信息塞进拖动数据里（自定义类型 + 纯文本各放一份，兼容其它页面）
   wall.addEventListener('dragstart', e => {
     const card = e.target.closest('.gal-card');
     if (!card) return;
@@ -316,62 +366,70 @@ window.GAL_ITEMS = [
     if (card) card.classList.remove('dragging');
   });
 
-  /* ---------------- 托盘拖放 ---------------- */
+  /* ============================================================
+     五、托盘接收拖放
+     拖进来的可能是：本地文件（dataTransfer.files）或从图片墙拖来的样张信息（JSON 字符串）
+     ============================================================ */
+  // 从拖放事件里解析出"是本地文件还是样张信息"
+  function readDropPayload(e) {
+    const dt = e.dataTransfer;
+    if (dt.files && dt.files[0]) return { file: dt.files[0] };
+    let raw = '';
+    try { raw = dt.getData('application/x-shian-sample') || dt.getData('text/plain') || ''; } catch (_) { /* 忽略 */ }
+    if (!raw) return null;
+    try { return { info: JSON.parse(raw) }; } catch (_) { return { info: { url: raw } }; }
+  }
+
+  function handleTrayDrop(e) {
+    e.preventDefault();
+    trayDrop.classList.remove('over');
+    const payload = readDropPayload(e);
+    if (!payload) return;
+    if (payload.file) analyzeLocal(payload.file);
+    else if (payload.info && payload.info.url) analyzeUrl(payload.info, null);
+  }
+
+  // 点托盘空白处 = 打开文件选择框
   trayDrop.addEventListener('click', e => {
     if (e.target && e.target.id === 'trayFile') return;
-    const inp = document.getElementById('trayFile');
-    if (inp) inp.click();
+    const input = document.getElementById('trayFile');
+    if (input) input.click();
   });
-  ['dragenter', 'dragover'].forEach(t => trayDrop.addEventListener(t, e => {
+  // 拖到托盘上方时加高亮
+  ['dragenter', 'dragover'].forEach(type => trayDrop.addEventListener(type, e => {
     e.preventDefault();
     trayDrop.classList.add('over');
   }));
-  ['dragleave', 'dragend'].forEach(t => trayDrop.addEventListener(t, e => {
+  ['dragleave', 'dragend'].forEach(type => trayDrop.addEventListener(type, e => {
     e.preventDefault();
     trayDrop.classList.remove('over');
   }));
-  trayDrop.addEventListener('drop', e => {
-    e.preventDefault();
-    trayDrop.classList.remove('over');
-    const dt = e.dataTransfer;
-    if (dt.files && dt.files[0]) { analyzeLocal(dt.files[0]); return; }
-    let raw = '';
-    try { raw = dt.getData('application/x-shian-sample') || dt.getData('text/plain') || ''; } catch (_) {}
-    if (!raw) return;
-    let info;
-    try { info = JSON.parse(raw); } catch (_) { info = { url: raw }; }
-    if (info && info.url) analyzeUrl(info, null);
-  });
+  trayDrop.addEventListener('drop', handleTrayDrop);
 
-  /* 整张托盘也可以接住拖进来的图片 */
+  // 整个托盘区域（包括结果区）也可以接住拖进来的图片
   tray.addEventListener('dragover', e => { e.preventDefault(); trayDrop.classList.add('over'); });
   tray.addEventListener('dragleave', e => { if (!tray.contains(e.relatedTarget)) trayDrop.classList.remove('over'); });
   tray.addEventListener('drop', e => {
-    if (e.target.closest('#trayDrop')) return; // 已由 trayDrop 处理
-    e.preventDefault();
-    trayDrop.classList.remove('over');
-    const dt = e.dataTransfer;
-    if (dt.files && dt.files[0]) { analyzeLocal(dt.files[0]); return; }
-    let raw = '';
-    try { raw = dt.getData('application/x-shian-sample') || dt.getData('text/plain') || ''; } catch (_) {}
-    if (!raw) return;
-    let info;
-    try { info = JSON.parse(raw); } catch (_) { info = { url: raw }; }
-    if (info && info.url) analyzeUrl(info, null);
+    if (e.target.closest('#trayDrop')) return;   // 托盘拖放区自己会处理
+    handleTrayDrop(e);
   });
 
-  /* ---------------- 随机看一张 ---------------- */
+  /* ============================================================
+     六、随机看一张：在当前筛选结果里随机抽一张，翻到它所在页并直接检测
+     ============================================================ */
   document.getElementById('galRandom').addEventListener('click', () => {
-    const list = visibleCards();
-    if (!list.length) return;
-    const card = list[Math.floor(Math.random() * list.length)];
-    page = Math.floor(list.indexOf(card) / GAL_PER_PAGE) + 1;
+    if (!filtered.length) return;
+    const card = filtered[Math.floor(Math.random() * filtered.length)];
+    page = Math.floor(filtered.indexOf(card) / GAL_PER_PAGE) + 1;
     renderPage();
     card.scrollIntoView({ block: 'center', behavior: 'smooth' });
     analyzeUrl(infoFromCard(card), card);
   });
 
-  /* ================= 盲测挑战 ================= */
+  /* ============================================================
+     七、盲测挑战
+     流程：随机抽一张 → 用户点"新鲜/变质" → 同时把图发给模型 → 对比双方答案并记分
+     ============================================================ */
   const items = window.GAL_ITEMS || [];
   const chStart = document.getElementById('chStart');
   const chMsg = document.getElementById('chMsg');
@@ -385,11 +443,13 @@ window.GAL_ITEMS = [
 
   function updateScore() { chYou.textContent = st.you; chModel.textContent = st.model; }
 
+  // 出一道新题（尽量不和上一题重复）
   function nextQuestion() {
     if (!items.length) { chMsg.textContent = '样张库还是空的。'; return; }
     let pick;
     do { pick = items[Math.floor(Math.random() * items.length)]; }
     while (items.length > 1 && st.cur && pick.name === st.cur.name);
+
     st.cur = pick;
     st.asking = true;
     st.answered = false;
@@ -406,35 +466,41 @@ window.GAL_ITEMS = [
 
   chStart.addEventListener('click', nextQuestion);
 
+  // 用户点了"新鲜"或"变质"
   chChoices.addEventListener('click', async e => {
     const btn = e.target.closest('button[data-guess]');
     if (!btn || !st.asking || st.answered || !st.cur) return;
+
     const guess = btn.dataset.guess;
     st.answered = true;
     chChoices.querySelectorAll('button').forEach(b => { b.disabled = true; b.style.opacity = '.55'; });
     chMsg.textContent = '模型正在看这张图…';
     chReveal.hidden = false;
     chReveal.innerHTML = '<b>模型正在看…</b>';
+
     try {
       const file = await SH.fileFromUrl(st.cur.url, st.cur.name);
       const data = await SH.analyze(file);
       if (!data.ok) throw new Error(data.error || '检测失败');
+
+      // 对比用户和模型的答案，各自记分
       st.rounds++;
       const youRight = guess === st.cur.state;
       const modelRight = data.label === st.cur.cls;
       if (youRight) st.you++;
       if (modelRight) st.model++;
       updateScore();
+
       const truthTxt = SH.foodCn(st.cur.food) + ' · ' + SH.stateCn(st.cur.state);
       const modelTxt = SH.foodCn(data.food) + ' · ' + SH.stateCn(data.state) + ' ' + (data.confidence * 100).toFixed(1) + '%';
       chReveal.innerHTML = '<b>' + (youRight ? '你猜对了' : '你猜错了') + '</b>' +
         '<span>标注：' + truthTxt + '</span>' +
         '<span>模型：' + modelTxt + (modelRight ? '（对）' : '（错）') + '</span>';
-      chMsg.innerHTML = '第 ' + st.rounds + ' 题，人工标注是 <b>' + truthTxt + '</b>，模型答' +
-        (modelRight ? '对' : '错') + '了。';
+      chMsg.innerHTML = '第 ' + st.rounds + ' 题，人工标注是 <b>' + truthTxt + '</b>，模型答' + (modelRight ? '对' : '错') + '了。';
       chStart.textContent = '下一题';
       chStart.style.display = '';
     } catch (err) {
+      // 请求失败：恢复成"还没作答"的状态，允许重新点
       chReveal.hidden = true;
       chMsg.textContent = '模型没响应，再试一次。';
       chChoices.querySelectorAll('button').forEach(b => { b.disabled = false; b.style.opacity = ''; });
@@ -443,6 +509,7 @@ window.GAL_ITEMS = [
     }
   });
 
+  /* ---------- 页面初始化：先按默认条件（全部）筛一次并渲染分页 ---------- */
   applyFilter();
 })();
 </script>

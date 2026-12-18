@@ -1,7 +1,19 @@
 {% extends "base.html" %}
 {% block title %}批次检测 · 食安慧眼{% endblock %}
 {% block body %}
+{# ============================================================
+   批次检测页（首页）
+   从上到下依次是：
+   1. 首屏 hero：标题 + 3D 食材转盘（v4.js 驱动）
+   2. 四个关键指标卡（数字滚动由 v4.js 驱动）
+   3. 检测工作台 #desk：左边选批次、拖图片/压缩包；右边显示分析结果
+   4. 四张"为什么这样设计"说明卡
+   5. 滚动叙事 #journey：一批照片从上传到入台账的 4 步流程
+   6. 底部引导去样张库
+   ============================================================ #}
 <div class="v4-main">
+
+  {# ---------- 一、首屏：左边标题按钮，右边 3D 食材转盘 ---------- #}
   <section class="hero4">
     <div class="hero4-aura" aria-hidden="true"></div>
     <div>
@@ -31,6 +43,7 @@
     </div>
   </section>
 
+  {# ---------- 二、四个关键数字指标 ---------- #}
   <div class="stat4" data-reveal>
     <div class="stat4-item v4-tilt" data-tilt><b>3003<small>张</small></b><span>标注图像</span><p>6 种果蔬的新鲜 / 变质样本，按 7 : 1.5 : 1.5 分层切分。</p></div>
     <div class="stat4-item v4-tilt" data-tilt><b>12<small>类</small></b><span>分类目标</span><p>每种食材分新鲜与变质两类，构成 12 个类别。</p></div>
@@ -38,6 +51,7 @@
     <div class="stat4-item v4-tilt" data-tilt><b>4.98<small>ms</small></b><span>单张推理耗时</span><p>ONNX Runtime 在普通 CPU 上的单张耗时。</p></div>
   </div>
 
+  {# ---------- 三、检测工作台：左卡片 = 选择批次 + 上传；右卡片 = 分析结果 ---------- #}
   <section class="v3-sec" id="desk" style="margin-top:66px">
     <div class="v3-sec-head">
       <div>
@@ -52,6 +66,7 @@
     {% endif %}
 
     <div class="v3-desk">
+      {# 左栏：检测信息（新建批次折叠表单 + 选批次 + 拖拽区 + 待检测清单 + 开始按钮） #}
       <div class="v3-card">
         <h3>检测信息</h3>
         <p class="sub">每条结果都会关联到具体的供应批次</p>
@@ -112,6 +127,7 @@
         </form>
       </div>
 
+      {# 右栏：分析结果（空状态提示 / 检测结果卡 / 底部"打开台账"按钮） #}
       <div class="v3-card" aria-live="polite">
         <h3>分析结果</h3>
         <p class="sub">状态判断、概率分布与模型关注区域</p>
@@ -130,6 +146,7 @@
     </div>
   </section>
 
+  {# ---------- 四、四张设计说明卡片（Bento 布局，带 3D 倾斜） ---------- #}
   <section class="bento" id="why">
     <div class="bento-head">
       <div>
@@ -163,6 +180,7 @@
   </section>
 </div>
 
+{# ---------- 五、滚动叙事：左边 4 个步骤，右边 4 张示意图，随滚动切换 ---------- #}
 <section class="journey" id="journey">
   <div class="journey-sticky">
     <div class="journey-in">
@@ -373,6 +391,7 @@
 </section>
 
 <div class="v4-main">
+  {# ---------- 六、底部引导：去样张库试一张 ---------- #}
   <section class="cta4" data-reveal>
     <div>
       <h2>拿一张测试集图片试试</h2>
@@ -388,11 +407,20 @@
 <script src="{{ url_for('static', filename='vendor/jszip.min.js', v=asset_v) }}"></script>
 <script src="{{ url_for('static', filename='detect.js', v=asset_v) }}"></script>
 <script>
+/* 批次检测页内联脚本
+   用户的操作流程：
+     选图片/ZIP → 加入"待检测清单"（只预览、还没发请求）
+     → 点"确认并开始分析" → 逐张 POST /api/predict（每张做完立刻写台账）
+     → 单张就展示单图结果卡，多张就展示"批量汇总 + 缩略图列表 + 选中看详情"
+   另外支持中途点"取消剩余"（AbortController 中断当前请求）。 */
 (function () {
+  /* ---------- 限制规则：一次最多 20 张，单张最大 8MB ---------- */
   const MAX_FILES = 20;
   const MAX_SIZE = 8 * 1024 * 1024;
   const IMG_RE = /\.(jpe?g|png|webp|bmp)$/i;
   const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', bmp: 'image/bmp' };
+
+  /* ---------- 先把页面上要用到的元素找齐 ---------- */
 
   const fileInput = document.getElementById('file');
   const drop = document.getElementById('drop');
@@ -410,9 +438,10 @@
   const fileName = document.getElementById('fileName');
   const canRun = {{ 'true' if engine_ok and batches else 'false' }};
 
-  let staged = [];      // { file, name, url }
-  let busy = false;
+  let staged = [];      // 待检测清单：每项 { file: 文件对象, name: 文件名, url: 本地预览地址 }
+  let busy = false;     // 是否正在分析中（分析时禁止重复提交）
 
+  /* ---------- 几个小工具：HTML 转义、轻提示、文件名缩短 ---------- */
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
@@ -429,6 +458,7 @@
     renderStage();
   }
 
+  /* ---------- 画出"待检测清单"：缩略图 + 编号 + 删除按钮 + 开始按钮文字 ---------- */
   function renderStage() {
     const n = staged.length;
     stage.hidden = n === 0;
@@ -452,8 +482,11 @@
     runBtn.textContent = busy ? '正在分析 ' + n + ' 张…' : (n ? '确认并开始分析（' + n + ' 张）' : '确认并开始分析');
   }
 
+  /* ---------- 把用户选的图片 / ZIP 压缩包加入待检测清单 ----------
+     本地校验：只收图片；ZIP 用 JSZip 在前端解压，挑出里面的图片；
+     跳过隐藏文件和 __MACOSX 这类系统垃圾文件；超数量 / 超大小的跳过并提示。 */
   async function addFiles(fileList) {
-    const list = Array.prototype.slice.call(fileList || []);
+    const list = Array.from(fileList || []);
     if (!list.length) return;
     let skipped = 0, added = 0;
     for (const f of list) {
@@ -516,8 +549,11 @@
   stageClear.addEventListener('click', clearStaged);
 
   /* ---------- 分析渲染 ---------- */
+
+  // 状态 → 配色类名（合格绿 / 不合格红 / 待复核黄）
   function statusTone(s) { return s === '不合格' ? 'bad' : s === '待复核' ? 'warn' : 'ok'; }
 
+  // 只有 1 张图时：直接渲染一张完整结果卡
   function renderSingle(data) {
     resultBox.hidden = false;
     emptyBox.hidden = true;
@@ -531,6 +567,8 @@
     resActions.hidden = false;
   }
 
+  // 多张图时：上面是批次汇总（合格/不合格/待复核各几张）+ 缩略图网格，
+  // 点哪张缩略图，下面就用 SH.renderResult 展示哪张的详细结果
   function renderBatch(data) {
     const sm = data.summary;
     const batch = data.batch;
@@ -593,8 +631,9 @@
     resActions.hidden = false;
   }
 
-  let cancelRequested = false;
-  let activeController = null;
+  /* ---------- 分析中的界面：转圈 + 进度条 + "取消剩余"按钮 ---------- */
+  let cancelRequested = false;        // 用户是否点了"取消剩余"
+  let activeController = null;        // 当前这一张请求的 AbortController
 
   function renderLoading(n) {
     emptyBox.hidden = true;
@@ -620,6 +659,7 @@
     });
   }
 
+  // 更新进度条与"正在分析：xxx.jpg"
   function updateProgress(done, total, name) {
     const bar = document.getElementById('batchProgressBar');
     const txt = document.getElementById('batchProgressText');
@@ -629,6 +669,7 @@
     if (sub && name) sub.textContent = '正在分析：' + name + '（每张完成后立即写入台账）';
   }
 
+  // 从中途取消时：把已经分析完的前 count 张从清单里移除，剩下的留着下次再测
   function removeStaged(count) {
     const done = staged.slice(0, count);
     done.forEach(it => { try { URL.revokeObjectURL(it.url); } catch (e) {} });
@@ -636,24 +677,32 @@
     renderStage();
   }
 
+  /* ---------- 主流程：点"确认并开始分析"后触发 ----------
+     逐张串行请求 /api/predict（一张一张来，不并发打满后端），
+     每张成功或失败都记进 results，全部结束后统一渲染。 */
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (busy) return;
     if (!staged.length) { toast('请先选择图片或 ZIP 压缩包', 'bad'); return; }
     if (!batchSelect.value) { toast('请先选择到货批次', 'bad'); return; }
+
     const n = staged.length;
     const queue = staged.map(it => ({ file: it.file, name: it.name }));
+    // 先用下拉框里的文字做批次信息的兜底（等第一张成功响应后会用后端返回的准确批次信息）
     const fallbackBatch = (batchSelect.options[batchSelect.selectedIndex] || {}).text || '';
     const fallbackParts = fallbackBatch.split(' · ');
     let batchMeta = { code: fallbackParts[0] || '当前批次', supplier: fallbackParts[1] || '' };
+
     busy = true;
     cancelRequested = false;
     renderStage();
     renderLoading(n);
+
     const results = [];
     for (let i = 0; i < n; i++) {
       if (cancelRequested) break;
       updateProgress(i, n, shortName(queue[i].name));
+
       const fd = new FormData();
       fd.append('batch_id', batchSelect.value);
       fd.append('image', queue[i].file, queue[i].name);
@@ -664,7 +713,7 @@
           signal: activeController ? activeController.signal : undefined
         });
         let data = null;
-        try { data = await res.json(); } catch (err) {}
+        try { data = await res.json(); } catch (err) { /* 响应不是 JSON 时按失败处理 */ }
         if (!res.ok || !data || !data.ok) {
           results.push({ ok: false, name: queue[i].name, index: i, error: (data && data.error) || ('检测失败（' + res.status + '）') });
         } else {
@@ -681,6 +730,8 @@
       activeController = null;
     }
     activeController = null;
+
+    // 汇总这一批的成功 / 合格 / 不合格 / 待复核数量
     const okItems = results.filter(r => r.ok);
     const summary = {
       total: results.length,
@@ -689,21 +740,22 @@
       fail: okItems.filter(r => r.status === '不合格').length,
       pending: okItems.filter(r => r.status === '待复核').length
     };
+
     try {
-      if (n === 1 && results.length === 1 && results[0].ok) {
-        renderSingle(results[0]);
-      } else if (results.length) {
-        renderBatch({ batch: batchMeta, summary: summary, results: results });
-      } else {
-        resultBox.hidden = true;
-        emptyBox.hidden = false;
-      }
+      if (n === 1 && results.length === 1 && results[0].ok) renderSingle(results[0]);
+      else if (results.length) renderBatch({ batch: batchMeta, summary: summary, results: results });
+      else { resultBox.hidden = true; emptyBox.hidden = false; }
+
       if (okItems.length) toast('检测完成：' + okItems.length + ' 张已写入台账', 'ok');
       else if (results.length) toast('没有图片检测成功：' + (results[0].error || '请重试'), 'bad');
       if (cancelRequested) toast('已取消剩余 ' + (n - results.length) + ' 张，已完成 ' + okItems.length + ' 张', 'ok');
-      if (cancelRequested && results.length < n) removeStaged(results.length); else clearStaged();
-      const rb = document.getElementById('bresDetail') || resultBox.querySelector('.res4');
-      if (rb && rb.scrollIntoView && results.length) rb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+      // 全部完成就清空清单；中途取消则只移除已经处理过的那几张
+      if (cancelRequested && results.length < n) removeStaged(results.length);
+      else clearStaged();
+
+      const detailBox = document.getElementById('bresDetail') || resultBox.querySelector('.res4');
+      if (detailBox && detailBox.scrollIntoView && results.length) detailBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } catch (err) {
       resultBox.hidden = true;
       emptyBox.hidden = false;

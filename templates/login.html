@@ -1,7 +1,14 @@
 {% extends "base.html" %}
 {% block title %}登录 · 食安慧眼{% endblock %}
 {% block body %}
+{# ============================================================
+   登录页
+   左侧：宣传文案 + 水果掉落舞台 #fruitStage（物理效果在 v4.js，可拖拽甩出）
+   右侧：登录表单（POST 提交，隐藏域 _csrf） + 学校署名
+   交互都在 auth.js：提交转圈、25 秒超时提示、密码小眼睛。
+   ============================================================ #}
 <section class="v3-auth auth-v8">
+  {# ---------- 左栏：文案 + 水果舞台 ---------- #}
   <div class="v3-auth-left">
     <div class="v3-auth-copy">
       <h1>拍一张<br><em>就知道新不新鲜</em></h1>
@@ -21,6 +28,7 @@
       <img class="s-potato" data-fruit="potato" draggable="false" src="{{ url_for('static', filename='img/produce/potato.webp') }}" alt="">
     </div>
   </div>
+  {# ---------- 右栏：登录表单 ---------- #}
   <div class="v3-auth-right">
     <div class="v3-auth-card auth-card">
       <div class="auth-head">
