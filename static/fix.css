@@ -249,3 +249,39 @@ body.page-login .foot-bar-links a.foot-star { height: 28px; padding: 0 12px; fon
   .manage-subnav-in { gap: 28px; }
   .manage-subnav-in a { padding: 13px 2px; font-size: 15px; }
 }
+
+/* ============================================================
+   统一各子页面第一行大标题区域
+   问题：单图检测/样张库顶部留白 52~54px、台账 46px、看板只有 14px 且垂直居中，
+        标题字号也各不相同，翻页时大标题的位置和高度都在跳。
+   做法：所有页头统一顶部 26px、底部 24px，标题统一字号与行高，统一顶部对齐。
+   ============================================================ */
+.try4-hero,
+.gal-hero,
+.page4-head,
+.stats-hero {
+  padding-top: 26px;
+  padding-bottom: 24px;
+}
+.page4-head { align-items: flex-start; }   /* 装饰图和标题顶端对齐，标题不再被压低 */
+.stats-hero { align-items: start; }        /* 看板标题与 3D 水果都从同一顶端开始 */
+.page4-head h1,
+.try4-hero h1,
+.gal-hero h1,
+.stats-hero-copy h1 {
+  font-size: clamp(38px, 4.8vw, 66px);
+  line-height: 1.02;
+  letter-spacing: -.05em;
+  margin: 0;
+}
+.page4-head p,
+.try4-hero p,
+.gal-hero p,
+.stats-hero-copy p {
+  margin-top: 16px;
+  font-size: 18px;
+  line-height: 1.65;
+}
+@media (max-width: 760px) {
+  .try4-hero, .gal-hero, .page4-head, .stats-hero { padding-top: 20px; padding-bottom: 18px; }
+}
