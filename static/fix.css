@@ -188,6 +188,10 @@ body.nav-mega-open .v3-nav-scrim { opacity: 1; visibility: visible; pointer-even
   max-width: 1120px; margin: 0 auto; padding: 28px 32px 32px;
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 32px;
 }
+/* 三个大分类面板里的项目数不同：2 / 3 / 4 列分别收窄居中，排版更紧凑 */
+.v3-mega-in.cols-2 { max-width: 720px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.v3-mega-in.cols-3 { max-width: 980px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.v3-mega-in.cols-4 { max-width: 1120px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .v3-mega-intro { padding-right: 20px; border-right: 1px solid var(--line-soft); }
 .v3-mega-intro b { display: block; font-size: 17px; font-weight: 700; color: var(--ink); margin-bottom: 8px; }
 .v3-mega-intro span { display: block; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
@@ -206,7 +210,10 @@ body.nav-mega-open .v3-nav-scrim { opacity: 1; visibility: visible; pointer-even
 @media (max-width: 980px) {
   .v3-nav-trigger { padding: 8px 14px; font-size: 15px; }
   .v3-nav-sep { margin: 0 4px; }
-  .v3-mega-in { grid-template-columns: 1fr; gap: 4px; padding: 16px 20px 20px; max-height: 72vh; overflow-y: auto; }
+  .v3-mega-in,
+  .v3-mega-in.cols-2,
+  .v3-mega-in.cols-3,
+  .v3-mega-in.cols-4 { grid-template-columns: 1fr; gap: 4px; padding: 16px 20px 20px; max-width: none; max-height: 72vh; overflow-y: auto; }
   .v3-mega-intro { padding: 0 0 10px; border-right: 0; border-bottom: 1px solid var(--line-soft); }
   .v3-nav .v3-mega-item { padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
 }

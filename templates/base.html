@@ -36,25 +36,60 @@
     <img class="v3-brand-logo" src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="32" height="32">
     <span>食安慧眼</span>
   </a>
-  {# 主导航按「检测 → 数据 → 模型 → 质检档案」分组排列，组间用细竖线分隔；
-     质检档案做成下拉，鼠标悬停或点击展开三个子页（参考华为/苹果的二级导航） #}
+  {# 主导航合并为三个大分类，每个大分类都是「华为/苹果式」宽幅下拉；
+     原来的小页面全部收进对应大分类面板里 #}
   <nav class="v3-nav" aria-label="主导航">
     {% if session.uid %}
-      <a href="{{ url_for('upload_page') }}" class="{% if request.endpoint == 'upload_page' %}on{% endif %}">批次检测</a>
-      <a href="{{ url_for('try_page') }}" class="{% if request.endpoint == 'try_page' %}on{% endif %}">单图检测</a>
-      <a href="{{ url_for('gallery_page') }}" class="{% if request.endpoint == 'gallery_page' %}on{% endif %}">样张库</a>
-      <i class="v3-nav-sep" aria-hidden="true"></i>
-      <a href="{{ url_for('records_page') }}" class="{% if request.endpoint in ['records_page','review'] %}on{% endif %}">台账</a>
-      <a href="{{ url_for('stats_page') }}" class="{% if request.endpoint == 'stats_page' %}on{% endif %}">看板</a>
-      <i class="v3-nav-sep" aria-hidden="true"></i>
+      {# 大分类 1：检测工具（批次检测 / 单图检测 / 样张库） #}
       <div class="v3-nav-group" data-nav-group>
-        <button type="button" class="v3-nav-trigger {% if request.blueprint == 'manage' %}on{% endif %}"
-                aria-haspopup="true" aria-expanded="false" aria-controls="manageMenu">
-          质检档案
+        <button type="button" class="v3-nav-trigger {% if request.endpoint in ['upload_page', 'try_page', 'gallery_page'] %}on{% endif %}"
+                aria-haspopup="true" aria-expanded="false" aria-controls="detectMenu">
+          检测工具
           <svg class="v3-nav-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
-        <div class="v3-mega" id="manageMenu">
-          <div class="v3-mega-in">
+        <div class="v3-mega" id="detectMenu">
+          <div class="v3-mega-in cols-3">
+            <a class="v3-mega-item" href="{{ url_for('upload_page') }}">
+              <b>批次检测</b><span>按到货批次批量检测食材新鲜度，自动写入检测台账</span>
+            </a>
+            <a class="v3-mega-item" href="{{ url_for('try_page') }}">
+              <b>单图检测</b><span>上传或拖入单张图片，即时查看鲜腐判断与 Grad-CAM 热力图</span>
+            </a>
+            <a class="v3-mega-item" href="{{ url_for('gallery_page') }}">
+              <b>样张库</b><span>查看六类食材的新鲜与腐烂样张，了解模型识别范围</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {# 大分类 2：质量数据（台账 / 看板） #}
+      <div class="v3-nav-group" data-nav-group>
+        <button type="button" class="v3-nav-trigger {% if request.endpoint in ['records_page', 'review', 'batches_page', 'stats_page'] %}on{% endif %}"
+                aria-haspopup="true" aria-expanded="false" aria-controls="dataMenu">
+          质量数据
+          <svg class="v3-nav-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="v3-mega" id="dataMenu">
+          <div class="v3-mega-in cols-2">
+            <a class="v3-mega-item" href="{{ url_for('records_page') }}">
+              <b>台账</b><span>查询、筛选、复核每一批检测记录，并导出 CSV</span>
+            </a>
+            <a class="v3-mega-item" href="{{ url_for('stats_page') }}">
+              <b>看板</b><span>查看近 14 天检测趋势、状态分布、食材与供应商不合格率</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {# 大分类 3：档案与模型（供应商管理 / 食材分类 / 系统账号 / 模型） #}
+      <div class="v3-nav-group" data-nav-group>
+        <button type="button" class="v3-nav-trigger {% if request.blueprint == 'manage' or request.endpoint == 'model_page' %}on{% endif %}"
+                aria-haspopup="true" aria-expanded="false" aria-controls="archiveMenu">
+          档案与模型
+          <svg class="v3-nav-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="v3-mega" id="archiveMenu">
+          <div class="v3-mega-in cols-4">
             <a class="v3-mega-item" href="{{ url_for('manage.suppliers_page') }}">
               <b>供应商管理</b><span>维护供货单位档案，按供应商定位质量波动</span>
             </a>
