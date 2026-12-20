@@ -34,3 +34,13 @@ logs/
 # 课程报告与答辩材料（仅本地保留，不上传 GitHub）
 docs/
 
+# ---------- 一次性辅助脚本（仅本地保留，不上传 GitHub） ----------
+dev/make_*.py
+dev/export_ppt_png.py
+dev/seed_server.py
+dev/smoke_http.py
+_eval_field.py
+experiments/build_notebook.py
+experiments/smoke_exec.py
+experiments/logs/nbexec2.log
+

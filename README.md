@@ -221,7 +221,7 @@ python dev\seed_demo.py --per-class 20 --reset
 ├── sql/schema_mysql.sql # MySQL 8.0 建库建表 DDL
 ├── scripts/             # 实验流水线：build_dataset / resplit_by_group / export_onnx
 │                        #                  build_atlas / init_mysql / verify_mysql / 泄漏体检
-├── dev/                 # 与实验无关的辅助脚本：文档/PPT/图表生成、灌演示数据、冒烟测试
+├── dev/                 # 本地辅助脚本（仅 seed_demo.py 入库，用于灌演示台账）
 ├── docs/
 │   ├── 食安慧眼-课程设计报告.docx
 │   ├── 食安慧眼-MySQL建表与部署说明.docx
