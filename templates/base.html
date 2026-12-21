@@ -70,13 +70,15 @@
           <svg class="v3-nav-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <div class="v3-mega" id="dataMenu">
-          <div class="v3-mega-in cols-2">
+          <div class="v3-mega-in {{ 'cols-2' if is_admin else 'cols-1' }}">
             <a class="v3-mega-item" href="{{ url_for('records_page') }}">
               <b>台账</b><span>查询、筛选、复核每一批检测记录，并导出 CSV</span>
             </a>
+            {% if is_admin %}
             <a class="v3-mega-item" href="{{ url_for('stats_page') }}">
               <b>看板</b><span>查看近 14 天检测趋势、状态分布、食材与供应商不合格率</span>
             </a>
+            {% endif %}
           </div>
         </div>
       </div>
@@ -89,7 +91,8 @@
           <svg class="v3-nav-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <div class="v3-mega" id="archiveMenu">
-          <div class="v3-mega-in cols-4">
+          <div class="v3-mega-in {{ 'cols-4' if is_admin else 'cols-1' }}">
+            {% if is_admin %}
             <a class="v3-mega-item" href="{{ url_for('manage.suppliers_page') }}">
               <b>供应商管理</b><span>维护供货单位档案，按供应商定位质量波动</span>
             </a>
@@ -99,6 +102,7 @@
             <a class="v3-mega-item" href="{{ url_for('manage.accounts_page') }}">
               <b>系统账号</b><span>查看登录账号与角色，清理不再使用的账号</span>
             </a>
+            {% endif %}
             <a class="v3-mega-item" href="{{ url_for('model_page') }}">
               <b>模型</b><span>了解模型结构、数据集与新鲜度判断原理</span>
             </a>
@@ -109,8 +113,10 @@
   </nav>
   <div class="v3-right">
     {% if session.uid %}
-      <span class="v3-user">{{ session.username }}</span>
+      <span class="v3-user">{{ session.username }}{% if not public_mode %}<em class="v3-role">{{ current_role }}</em>{% endif %}</span>
+      {% if is_admin %}
       <button class="v3-pill-btn" data-export="{{ url_for('records_csv') }}" type="button">导出</button>
+      {% endif %}
       {% if not public_mode %}
       <form method="post" action="{{ url_for('logout') }}" style="margin:0">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
@@ -154,9 +160,9 @@
       <h4>数据</h4>
       <a href="{{ url_for('batches_page') }}">到货批次</a>
       <a href="{{ url_for('records_page') }}">检测台账</a>
-      <a href="{{ url_for('stats_page') }}">质量看板</a>
+      {% if is_admin %}<a href="{{ url_for('stats_page') }}">质量看板</a>{% endif %}
       <a href="{{ url_for('model_page') }}">模型说明</a>
-      <a href="{{ url_for('manage.suppliers_page') }}">质检档案</a>
+      {% if is_admin %}<a href="{{ url_for('manage.suppliers_page') }}">质检档案</a>{% endif %}
     </div>
     <div class="foot-qr">
       <div class="foot-qr-box"><img src="{{ url_for('static', filename='img/site-qr.png') }}" alt="扫码访问食安慧眼" width="132" height="132" loading="lazy"></div>
@@ -206,6 +212,7 @@
      → 各页面自己的内联/外部脚本（填入 scripts） #}
 {% block vendor_scripts %}{% endblock %}
 <script src="{{ url_for('static', filename='base.js', v=asset_v) }}"></script>
+<script src="{{ url_for('static', filename='validate.js', v=asset_v) }}"></script>
 <script src="{{ url_for('static', filename='v4.js', v=asset_v) }}"></script>
 {% block scripts %}{% endblock %}
 </body>

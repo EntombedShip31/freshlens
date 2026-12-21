@@ -59,14 +59,59 @@
   });
 
   /* ============================================================
-     三、登录表单：提交后按钮转圈，25 秒没反应就提示超时
-     （登录校验本身由后端完成，前端只负责体验）
+     三、登录表单：前端字段级校验（角色 / 账号 / 密码）→ 通过后按钮转圈
+     任何一项为空都在对应输入框下方显示红色提示，并阻止提交。
      ============================================================ */
   const loginForm = document.getElementById('loginForm');
   if (loginForm) {
+    const roleInputs = Array.from(loginForm.querySelectorAll('input[name="role"]'));
+    const usernameEl = document.getElementById('username');
+    const passwordEl = document.getElementById('password');
     let loginTimer = null;
 
-    loginForm.addEventListener('submit', () => {
+    // 显示/清除登录表单的字段级红字提示
+    function loginFieldError(name, msg) {
+      const tip = loginForm.querySelector('.auth-hint[data-err="' + name + '"]');
+      if (!tip) return;
+      tip.textContent = msg || '';
+      tip.hidden = !msg;
+      const input = name === 'username' ? usernameEl : name === 'password' ? passwordEl : null;
+      if (input) {
+        if (msg) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+      }
+    }
+
+    // 输入或切换角色时立刻清掉对应错误提示
+    usernameEl.addEventListener('input', () => loginFieldError('username', ''));
+    passwordEl.addEventListener('input', () => loginFieldError('password', ''));
+    roleInputs.forEach(r => r.addEventListener('change', () => loginFieldError('role', '')));
+
+    loginForm.addEventListener('submit', e => {
+      const role = (loginForm.querySelector('input[name="role"]:checked') || {}).value || '';
+      const username = (usernameEl.value || '').trim();
+      const password = passwordEl.value || '';
+      let firstInvalid = null;
+
+      if (role !== '管理员' && role !== '检验员') {
+        loginFieldError('role', '请选择登录角色');
+        firstInvalid = roleInputs[0] || firstInvalid;
+      } else loginFieldError('role', '');
+      if (!username) {
+        loginFieldError('username', '请输入邮箱或本地账号');
+        firstInvalid = firstInvalid || usernameEl;
+      } else loginFieldError('username', '');
+      if (!password) {
+        loginFieldError('password', '请输入密码');
+        firstInvalid = firstInvalid || passwordEl;
+      } else loginFieldError('password', '');
+
+      if (firstInvalid) {
+        e.preventDefault();
+        try { firstInvalid.focus(); } catch (err) { /* 忽略 */ }
+        return;
+      }
+
       const btn = loginForm.querySelector('.auth-submit');
       if (!btn) return;
       btn.classList.add('loading');

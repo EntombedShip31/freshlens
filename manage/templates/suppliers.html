@@ -2,11 +2,11 @@
 {% block title %}供应商管理 · 食安慧眼{% endblock %}
 {% block body %}
 {# ============================================================
-   供应商管理页
-   1. 顶部标题 + 二级导航
-   2. 工具条：标题、数量、新增按钮、关键词搜索
-   3. 供应商表格：名称、联系人、电话、地址、创建时间、编辑/删除
-   4. 弹出层：新增/编辑供应商、删除确认
+   供应商管理页（仅管理员；表格与分页由 manage.js 根据 JSON 数据生成）
+   1. 顶部标题
+   2. 工具条：标题、数量（JS 填充）、新增按钮、关键词搜索
+   3. 供应商表格：tbody#suppliersBody 留空，由 manage.js 生成行
+   4. 弹出层：新增/编辑供应商（带字段级校验）、删除确认
    ============================================================ #}
 <div class="arc-page">
   <header class="page4-head">
@@ -18,7 +18,7 @@
 
   <div class="arc-bar">
     <div class="arc-bar-title">
-      <h2>供应商档案 <span class="arc-count">共 {{ pager.total }} 条</span></h2>
+      <h2>供应商档案 <span class="arc-count" id="supplierCount">共 — 条</span></h2>
     </div>
     <button class="v3-btn sm" type="button" data-supplier-add>新增供应商</button>
   </div>
@@ -35,40 +35,12 @@
         <thead>
           <tr><th>编号</th><th>供应商名称</th><th>联系人</th><th>联系电话</th><th>地址</th><th>创建时间</th><th>操作</th></tr>
         </thead>
-        <tbody>
-        {% for s in pager.items %}
-          <tr>
-            <td><span class="arc-id">#{{ s.id }}</span></td>
-            <td class="arc-main-cell"><b>{{ s.name }}</b></td>
-            <td>{{ s.contact or '—' }}</td>
-            <td>{{ s.phone or '—' }}</td>
-            <td>{{ s.address or '—' }}</td>
-            <td><span class="arc-time">{{ s.created_at.strftime('%Y-%m-%d %H:%M') if s.created_at else '—' }}</span></td>
-            <td>
-              <div class="arc-actions">
-                <button class="arc-btn" type="button" data-supplier-edit data-id="{{ s.id }}" data-name="{{ s.name }}" data-contact="{{ s.contact or '' }}" data-phone="{{ s.phone or '' }}" data-address="{{ s.address or '' }}">编辑</button>
-                <button class="arc-btn danger" type="button" data-delete data-action="{{ url_for('manage.supplier_delete', rid=s.id) }}" data-name="{{ s.name }}">删除</button>
-              </div>
-            </td>
-          </tr>
-        {% else %}
-          <tr><td colspan="7">
-            <div class="arc-empty">
-              <span>⌕</span>
-              <b>{{ '没有找到匹配的供应商' if keyword else '还没有供应商档案' }}</b>
-              <small>{{ '换个关键词再试试，或点击「清除条件」查看全部。' if keyword else '点击右上角「新增供应商」建立第一条记录。' }}</small>
-            </div>
-          </td></tr>
-        {% endfor %}
-        </tbody>
+        <tbody id="suppliersBody"></tbody>
       </table>
     </div>
     <div class="arc-card-foot">
-      <span>第 {{ pager.page }} / {{ pager.pages or 1 }} 页</span>
-      <div class="arc-pager">
-        {% if pager.has_prev %}<a class="arc-btn" href="{{ url_for('manage.suppliers_page', keyword=keyword, page=pager.prev_num) }}">← 上一页</a>{% endif %}
-        {% if pager.has_next %}<a class="arc-btn" href="{{ url_for('manage.suppliers_page', keyword=keyword, page=pager.next_num) }}">下一页 →</a>{% endif %}
-      </div>
+      <span id="supplierPageInfo">—</span>
+      <div class="arc-pager" id="supplierPager"></div>
     </div>
   </section>
 
@@ -76,19 +48,35 @@
   <div class="v3-mask" id="supplierDlg" role="dialog" aria-modal="true" aria-labelledby="supplierDlgTitle">
     <div class="v3-dlg arc-dlg">
       <h3 id="supplierDlgTitle">新增供应商</h3>
-      <form method="post" action="{{ url_for('manage.supplier_save') }}">
+      <form method="post" action="{{ url_for('manage.supplier_save') }}" id="supplierForm" novalidate>
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-        <input type="hidden" name="id" id="supId"><input type="hidden" name="keyword" value="{{ keyword }}"><input type="hidden" name="page" value="{{ pager.page }}">
-        <div class="v3-field"><label for="supName">供应商名称</label><input type="text" name="name" id="supName" required maxlength="64" placeholder="例如：绿源果蔬"></div>
-        <div class="v3-field"><label for="supContact">联系人</label><input type="text" name="contact" id="supContact" maxlength="32" placeholder="选填"></div>
-        <div class="v3-field"><label for="supPhone">联系电话</label><input type="text" name="phone" id="supPhone" maxlength="32" placeholder="选填"></div>
-        <div class="v3-field"><label for="supAddress">地址</label><input type="text" name="address" id="supAddress" maxlength="128" placeholder="选填"></div>
+        <input type="hidden" name="id" id="supId"><input type="hidden" name="keyword" value="{{ keyword }}"><input type="hidden" name="page" value="{{ data.pager.page }}">
+        <div class="v3-field">
+          <label for="supName">供应商名称</label>
+          <input type="text" name="name" id="supName" required maxlength="64" placeholder="例如：绿源果蔬" autocomplete="off">
+          <p class="field-err" hidden></p>
+        </div>
+        <div class="v3-field">
+          <label for="supContact">联系人</label>
+          <input type="text" name="contact" id="supContact" maxlength="32" placeholder="选填" autocomplete="off">
+          <p class="field-err" hidden></p>
+        </div>
+        <div class="v3-field">
+          <label for="supPhone">联系电话</label>
+          <input type="text" name="phone" id="supPhone" maxlength="32" placeholder="选填，例如 028-88886666" inputmode="tel" autocomplete="off">
+          <p class="field-err" hidden></p>
+        </div>
+        <div class="v3-field">
+          <label for="supAddress">地址</label>
+          <input type="text" name="address" id="supAddress" maxlength="128" placeholder="选填" autocomplete="off">
+          <p class="field-err" hidden></p>
+        </div>
         <div class="row"><button type="button" class="v3-btn line" data-close>取消</button><button type="submit" class="v3-btn">保存</button></div>
       </form>
     </div>
   </div>
 
-  {# ---------- 删除确认弹窗（供应商、分类、账号共用） ---------- #}
+  {# ---------- 删除确认弹窗 ---------- #}
   <div class="v3-mask" id="deleteDlg" role="dialog" aria-modal="true" aria-labelledby="deleteDlgTitle">
     <div class="v3-dlg arc-dlg">
       <h3 id="deleteDlgTitle">确认删除</h3><p id="deleteText">删除后不可恢复，相关历史检测记录不会被删除。</p>
@@ -96,5 +84,7 @@
     </div>
   </div>
 </div>
+{# 列表数据 JSON：manage.js 读取后生成表格行与分页 #}
+<script type="application/json" id="suppliersData">{{ data | tojson }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('manage.static', filename='manage.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('manage.static', filename='manage.js', v=asset_v) }}"></script>{% endblock %}

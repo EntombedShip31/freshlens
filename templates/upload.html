@@ -75,18 +75,39 @@
           {% if msgs %}{% for cat, m in msgs %}<div class="{{ 'v3-ok' if cat == 'ok' else 'v3-err' }}">{{ m }}</div>{% endfor %}{% endif %}
         {% endwith %}
 
+        {% if is_admin %}
         <details class="v3-details">
           <summary>＋ 创建新的到货批次</summary>
           <p class="sub" style="margin:10px 0 0">也可以在 <a href="{{ url_for('batches_page') }}">到货批次</a> 页面查看全部批次与检测统计。</p>
-          <form class="inner" method="post" action="{{ url_for('new_batch') }}">
+          {# 新建批次仅管理员可用；每个字段下方有 .field-err 红字提示位，提交前由 SHForm.validateBatchForm 校验 #}
+          <form class="inner" id="homeBatchForm" method="post" action="{{ url_for('new_batch') }}" novalidate>
             <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-            <div class="v3-field"><label>批次编码</label><input type="text" name="code" required maxlength="64" placeholder="BT{{ today | replace('-', '') }}-01"></div>
-            <div class="v3-field"><label>供应商</label><input type="text" name="supplier" required maxlength="64" placeholder="川府菜篮子"></div>
-            <div class="v3-field"><label>品类</label><select name="food">{% for k, v in food_map.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
-            <div class="v3-field"><label>到货日期</label><input type="date" name="arrival_date" value="{{ today }}" required></div>
+            <div class="v3-field">
+              <label>批次编码</label>
+              <input type="text" name="code" required maxlength="32" placeholder="BT{{ today | replace('-', '') }}-01" autocomplete="off">
+              <p class="field-err" hidden></p>
+            </div>
+            <div class="v3-field">
+              <label>供应商</label>
+              <input type="text" name="supplier" required maxlength="64" placeholder="川府菜篮子" autocomplete="off">
+              <p class="field-err" hidden></p>
+            </div>
+            <div class="v3-field">
+              <label>品类</label>
+              <select name="food">{% for k, v in food_map.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+              <p class="field-err" hidden></p>
+            </div>
+            <div class="v3-field">
+              <label>到货日期</label>
+              <input type="date" name="arrival_date" value="{{ today }}" required>
+              <p class="field-err" hidden></p>
+            </div>
             <div class="full"><button class="v3-btn sm" type="submit">保存批次</button></div>
           </form>
         </details>
+        {% else %}
+        <p class="role-tip">当前为检验员账号：可直接选择已有到货批次开展检测；新建批次请联系管理员。</p>
+        {% endif %}
 
         <form id="f">
           <div class="v3-field">
@@ -407,6 +428,17 @@
 <script>window.SH_FOOD_CN = {{ food_map | tojson }};</script>
 <script src="{{ url_for('static', filename='vendor/jszip.min.js', v=asset_v) }}"></script>
 <script src="{{ url_for('static', filename='detect.js', v=asset_v) }}"></script>
+<script>
+/* 首页「创建新的到货批次」表单：提交前做字段级校验，不通过时字段下方显示红字并阻止提交 */
+(function () {
+  var form = document.getElementById('homeBatchForm');
+  if (!form || !window.SHForm) return;
+  SHForm.clearOnInput(form);
+  form.addEventListener('submit', function (e) {
+    if (!SHForm.validateBatchForm(form)) e.preventDefault();
+  });
+})();
+</script>
 <script>
 /* 批次检测页内联脚本
    用户的操作流程：

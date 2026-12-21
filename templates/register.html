@@ -41,6 +41,8 @@
         <h2>注册</h2>
         <p class="sub">用邮箱创建回问主站账号，注册成功会自动登录。</p>
       </div>
+      {# 注册固定为检验员角色：管理员账号只能由管理员在「系统账号」页面创建 #}
+      <div class="auth-role-note"><span>注册角色</span><b>检验员</b><small>检测工具 · 台账复核；管理员账号由管理员在系统账号中创建</small></div>
       {# 顶部三步进度条：auth.js 的 updateSteps() 会根据填写情况切换 is-done / is-active 类 #}
       <ol class="auth-steps" aria-label="注册步骤">
         <li class="is-active" data-step="1"><span class="step-n">01</span>邮箱</li>

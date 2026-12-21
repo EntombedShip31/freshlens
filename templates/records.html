@@ -2,12 +2,12 @@
 {% block title %}检测台账 · 食安慧眼{% endblock %}
 {% block body %}
 {# ============================================================
-   检测台账页（纯服务端渲染，没有页面专属 JS）
-   结构：页头 → 四个统计小卡 → 记录检索表单（GET 提交，筛选条件写在网址上）
-        → 记录表格（每行含缩略图、批次、模型判定、置信度、状态、人工复核按钮）
-        → 分页条
-   交互小提醒："导出筛选结果"按钮带 data-export，点击由 base.js 弹确认框后再下载 CSV；
-              每条的"判新鲜/判变质/撤销复核"是普通 POST 表单，带隐藏域 _csrf。
+   检测台账页（数据驱动：表格行、统计卡、分页条都由 records.js 根据 JSON 生成）
+   结构：页头 → 四个统计小卡（JS 填数字）→ 记录检索表单（GET 提交，筛选写在网址上）
+        → 记录表格容器 #recordsBody（JS 生成每行：缩略图、批次、判定、复核表单）
+        → 分页条 #recordsPager（JS 生成）→ 表尾统计
+   数据：页面底部内嵌 <script type="application/json" id="recordsData">，
+        由后端 records_page 序列化后传入，records.js 读取后渲染 DOM。
    ============================================================ #}
 <div class="app-page records-page">
   {# ---------- 页头：标题 + 装饰图 ---------- #}
@@ -20,14 +20,17 @@
   </header>
   <div class="section-heading records-heading">
     <div><h2>全部记录</h2></div>
-    <button class="primary export-button" type="button" data-export="{{ url_for('records_csv', food=args.get('food'), status=args.get('status'), start=args.get('start'), end=args.get('end')) }}"><span>导出筛选结果</span><span>↓</span></button>
+    {% if is_admin %}
+    {# 导出 CSV 仅管理员可用；带 data-export，点击由 base.js 弹确认框后再下载 #}
+    <button class="primary export-button" type="button" data-export="{{ records_data.export_url }}"><span>导出筛选结果</span><span>↓</span></button>
+    {% endif %}
   </div>
-  {# ---------- 四个统计卡：筛选记录总数 / 不合格 / 待复核 / 本页条数 ---------- #}
+  {# ---------- 四个统计卡：筛选记录总数 / 不合格 / 待复核 / 本页条数（数字由 JS 填入） ---------- #}
   <div class="chips record-summary">
-    <div class="chip summary-total"><span class="metric-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12.4h16M4 17.8h9"/></svg></span><b>{{ counts.total }}</b><span>筛选记录</span><small>当前条件下匹配的检测结果</small></div>
-    <div class="chip bad"><span class="metric-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.4v5.4M12 16.6h.01"/></svg></span><b>{{ counts.fail }}</b><span>不合格</span><small>需要按现场规范处理</small></div>
-    <div class="chip warn"><span class="metric-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.2v5.1l3.3 2"/></svg></span><b>{{ counts.pending }}</b><span>待复核</span><small>低置信度或待人工确认</small></div>
-    <div class="chip review-stat"><span class="metric-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.6 4.6L19 7.6"/></svg></span><b>{{ rows|length }}</b><span>本页显示</span><small>共 {{ counts.total }} 条 · 每页 {{ per_page }} 条</small></div>
+    <div class="chip summary-total"><span class="metric-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12.4h16M4 17.8h9"/></svg></span><b id="recTotal">—</b><span>筛选记录</span><small>当前条件下匹配的检测结果</small></div>
+    <div class="chip bad"><span class="metric-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.4v5.4M12 16.6h.01"/></svg></span><b id="recFail">—</b><span>不合格</span><small>需要按现场规范处理</small></div>
+    <div class="chip warn"><span class="metric-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.2v5.1l3.3 2"/></svg></span><b id="recPending">—</b><span>待复核</span><small>低置信度或待人工确认</small></div>
+    <div class="chip review-stat"><span class="metric-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.6 4.6L19 7.6"/></svg></span><b id="recPageCount">—</b><span>本页显示</span><small id="recPageNote">—</small></div>
   </div>
   {# ---------- 记录检索 + 表格区域 ---------- #}
   <section class="card records-card">
@@ -41,71 +44,23 @@
       <button class="primary filter-submit" type="submit">应用筛选 <span>→</span></button>
       <a class="filter-reset" href="{{ url_for('records_page') }}">清除条件</a>
     </form>
-    {# 记录表格：一行一条检测记录；"人工复核"列分两种状态——已复核（显示结论+撤销按钮）/ 未复核（两个判定按钮） #}
+    {# 记录表格：tbody 留空，由 records.js 根据 recordsData 生成每一行（含人工复核 POST 表单） #}
     <div class="records-table-wrap">
       <table class="table records-table">
         <thead>
           <tr><th>记录</th><th>食材图像</th><th>批次与供应商</th><th>食材</th><th>模型判定</th><th>置信度</th><th>状态</th><th>人工复核</th><th>时间与经手人</th></tr>
         </thead>
-        <tbody>
-          {% for r in rows %}
-          <tr>
-            <td data-label="记录"><span class="record-number">#{{ r.id }}</span><small class="table-time">{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</small></td>
-            <td data-label="食材图像"><a class="thumb-link" href="{{ url_for('media', filename=r.image_path) }}" target="_blank" rel="noopener"><img class="thumb" src="{{ url_for('media', filename=r.image_path) }}" alt="{{ r.food | foodcn }}检测照片" loading="lazy" decoding="async"></a></td>
-            <td data-label="批次与供应商"><b>{{ r.batch.code }}</b><small>{{ r.batch.supplier }}</small></td>
-            <td data-label="食材"><span class="food-pill">{{ r.food | foodcn }}</span></td>
-            <td data-label="模型判定">{{ r.label | labelcn }}</td>
-            <td data-label="置信度">
-              <div class="conf-cell {{ 'is-bad' if r.status=='不合格' else ('is-warn' if r.status=='待复核' else '') }}">
-                <span class="conf-track"><i style="width:{{ '%.0f'|format(r.confidence*100) }}%"></i></span>
-                <b>{{ '%.1f'|format(r.confidence*100) }}<small>%</small></b>
-              </div>
-            </td>
-            <td data-label="状态"><span class="badge {{ 'bad' if r.status=='不合格' else ('warn' if r.status=='待复核' else 'ok') }}">{{ r.status }}</span></td>
-            <td data-label="人工复核" class="review-cell">
-              {% if r.reviewed_label %}
-              <div class="review-done">
-                <span class="reviewed-label">{{ r.reviewed_label | labelcn }}</span>
-                <small>{{ r.reviewer }} · 已确认</small>
-                <form method="post" action="{{ url_for('review', rid=r.id) }}" class="inline">
-                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-                  <input type="hidden" name="action" value="undo">
-                  <button class="review-undo-btn" type="submit" title="撤销人工复核，恢复模型原始判定">撤销复核</button>
-                </form>
-              </div>
-              {% else %}
-              <form method="post" action="{{ url_for('review', rid=r.id) }}" class="inline review-form">
-                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-                <button class="mini" name="reviewed_label" value="{{ r.food }}_fresh" type="submit">判新鲜</button>
-                <button class="mini" name="reviewed_label" value="{{ r.food }}_rotten" type="submit">判变质</button>
-              </form>
-              {% endif %}
-            </td>
-            <td data-label="时间与经手人"><b>{{ r.operator }}</b><small>{{ r.created_at.strftime('%m-%d %H:%M') }}</small></td>
-          </tr>
-          {% else %}
-          <tr><td colspan="9" class="table-empty"><span>⌕</span><b>没有找到符合条件的记录</b><small>试试调整筛选条件，或回到检测页创建一条新记录。</small><a href="{{ url_for('upload_page') }}">开始批次检测 →</a></td></tr>
-          {% endfor %}
-        </tbody>
+        <tbody id="recordsBody"></tbody>
       </table>
     </div>
-    {# 分页条：保留当前的筛选条件 filter_qs，翻页不丢条件 #}
-    {% if pages > 1 %}
-    {% set qs = ('&' ~ filter_qs) if filter_qs else '' %}
-    <nav class="pager4 records-pager" aria-label="台账分页">
-      <span class="pager-info">第 {{ page }} / {{ pages }} 页</span>
-      <div class="pager-nav">
-        {% if page > 1 %}<a class="pager-btn" href="{{ url_for('records_page') }}?page={{ page - 1 }}{{ qs }}">← 上一页</a>{% else %}<span class="pager-btn is-off">← 上一页</span>{% endif %}
-        {% for n in pager %}
-          {% if n is none %}<span class="pager-dots">…</span>
-          {% elif n == page %}<span class="pager-num is-on" aria-current="page">{{ n }}</span>
-          {% else %}<a class="pager-num" href="{{ url_for('records_page') }}?page={{ n }}{{ qs }}">{{ n }}</a>{% endif %}
-        {% endfor %}
-        {% if page < pages %}<a class="pager-btn" href="{{ url_for('records_page') }}?page={{ page + 1 }}{{ qs }}">下一页 →</a>{% else %}<span class="pager-btn is-off">下一页 →</span>{% endif %}
-      </div>
-    </nav>
-    {% endif %}
-    <div class="table-footnote"><span>共 {{ counts.total }} 条筛选记录 · 每页 {{ per_page }} 条</span><span>完整数据可导出为 CSV</span></div>
+    {# 分页条：由 records.js 生成，翻页时保留当前筛选条件 filter_qs #}
+    <nav class="pager4 records-pager" id="recordsPager" aria-label="台账分页" hidden></nav>
+    <div class="table-footnote"><span id="recFootTotal">—</span><span>{% if is_admin %}完整数据可导出为 CSV{% else %}需要导出 CSV 请联系管理员{% endif %}</span></div>
   </section>
 </div>
+{# 台账数据 JSON：records.js 直接读取，不在模板里写 Jinja 循环 #}
+<script type="application/json" id="recordsData">{{ records_data | tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='records.js', v=asset_v) }}"></script>
 {% endblock %}

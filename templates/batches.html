@@ -2,9 +2,9 @@
 {% block title %}到货批次 · 食安慧眼{% endblock %}
 {% block body %}
 {# ============================================================
-   到货批次页（纯服务端渲染，没有页面专属 JS）
+   到货批次页（数据驱动：批次表格由 batches.js 根据 JSON 生成）
    上半部分：全部批次表格（每个批次的检测数量与合格/不合格/待复核分布）
-   下半部分：新建到货批次表单（POST /batch/new，带隐藏域 _csrf）
+   下半部分：新建到货批次表单（仅管理员可见；POST /batch/new，前端先做字段级校验）
    ============================================================ #}
 <div class="app-page batches-page">
   <header class="page4-head">
@@ -20,51 +20,61 @@
 
   <div class="section-heading batches-heading">
     <div><h2>全部批次</h2></div>
-    <span class="batches-count">共 {{ total }} 个批次</span>
+    <span class="batches-count" id="batchesCount">共 — 个批次</span>
   </div>
 
-  {# ---------- 全部批次表格：点"用此批次检测"会跳到首页并自动选中该批次 ---------- #}
+  {# ---------- 全部批次表格：tbody 留空，由 batches.js 生成 ---------- #}
   <section class="card batches-card">
     <div class="batches-table-wrap">
       <table class="table batches-table">
         <thead>
           <tr><th>批次编码</th><th>供应商</th><th>品类</th><th>到货日期</th><th>检测记录</th><th>合格 / 不合格 / 待复核</th><th>操作</th></tr>
         </thead>
-        <tbody>
-          {% for b, n, ok_n, fail_n, pend_n in rows %}
-          <tr>
-            <td data-label="批次编码"><b>{{ b.code }}</b></td>
-            <td data-label="供应商">{{ b.supplier }}</td>
-            <td data-label="品类"><span class="food-pill">{{ b.food | foodcn }}</span></td>
-            <td data-label="到货日期">{{ b.arrival_date }}</td>
-            <td data-label="检测记录">{{ n }} 条</td>
-            <td data-label="状态分布">
-              <span class="badge ok">{{ ok_n or 0 }} 合格</span>
-              <span class="badge bad">{{ fail_n or 0 }} 不合格</span>
-              <span class="badge warn">{{ pend_n or 0 }} 待复核</span>
-            </td>
-            <td data-label="操作"><a class="mini" href="{{ url_for('upload_page', batch=b.id) }}">用此批次检测 →</a></td>
-          </tr>
-          {% else %}
-          <tr><td colspan="7" class="table-empty"><b>还没有到货批次</b><small>在下面创建第一个批次后，就可以上传食材照片了。</small></td></tr>
-          {% endfor %}
-        </tbody>
+        <tbody id="batchesBody"></tbody>
       </table>
     </div>
   </section>
 
-  {# ---------- 新建批次表单：批次编码、供应商、品类、到货日期 ---------- #}
+  {# ---------- 新建批次表单（仅管理员）：每个字段下方都有红字提示位 .field-err ---------- #}
+  {% if is_admin %}
   <section class="card batches-create">
     <h3>新建到货批次</h3>
-    <form class="batches-form" method="post" action="{{ url_for('new_batch') }}">
+    <form class="batches-form" id="batchForm" method="post" action="{{ url_for('new_batch') }}" novalidate>
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
       <input type="hidden" name="back" value="batches">
-      <div class="v3-field"><label for="bCode">批次编码</label><input id="bCode" type="text" name="code" required maxlength="64" placeholder="BT{{ today | replace('-', '') }}-01"></div>
-      <div class="v3-field"><label for="bSupplier">供应商</label><input id="bSupplier" type="text" name="supplier" required maxlength="64" placeholder="川府菜篮子"></div>
-      <div class="v3-field"><label for="bFood">品类</label><select id="bFood" name="food">{% for k, v in food_map.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
-      <div class="v3-field"><label for="bDate">到货日期</label><input id="bDate" type="date" name="arrival_date" value="{{ today }}" required></div>
+      <div class="v3-field">
+        <label for="bCode">批次编码</label>
+        <input id="bCode" type="text" name="code" required maxlength="32" placeholder="BT{{ today | replace('-', '') }}-01" autocomplete="off">
+        <p class="field-err" hidden></p>
+      </div>
+      <div class="v3-field">
+        <label for="bSupplier">供应商</label>
+        <input id="bSupplier" type="text" name="supplier" required maxlength="64" placeholder="川府菜篮子" autocomplete="off">
+        <p class="field-err" hidden></p>
+      </div>
+      <div class="v3-field">
+        <label for="bFood">品类</label>
+        <select id="bFood" name="food">{% for k, v in food_map.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+        <p class="field-err" hidden></p>
+      </div>
+      <div class="v3-field">
+        <label for="bDate">到货日期</label>
+        <input id="bDate" type="date" name="arrival_date" value="{{ today }}" required>
+        <p class="field-err" hidden></p>
+      </div>
       <button class="v3-btn sm" type="submit">保存批次</button>
     </form>
   </section>
+  {% else %}
+  <section class="card batches-create">
+    <h3>新建到货批次</h3>
+    <p class="role-tip">检验员账号只能选择已有批次开展检测；需要新增到货批次时，请联系管理员在到货批次页面创建。</p>
+  </section>
+  {% endif %}
 </div>
+{# 批次数据 JSON：batches.js 读取后生成表格行 #}
+<script type="application/json" id="batchesData">{{ batches_data | tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='batches.js', v=asset_v) }}"></script>
 {% endblock %}

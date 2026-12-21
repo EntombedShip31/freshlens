@@ -33,18 +33,34 @@
     <div class="v3-auth-card auth-card">
       <div class="auth-head">
         <h2>登录</h2>
-        <p class="sub">用回问主站账号登录检测工作台。</p>
+        <p class="sub">选择身份，用回问主站邮箱账号或本地账号登录。</p>
       </div>
       {% if error %}<div class="auth-note error" role="alert">{{ error }}</div>{% endif %}
       <form method="post" class="auth-form" id="loginForm" novalidate>
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <input type="hidden" name="next" value="{{ next_url or '' }}">
+        {# 角色选择：管理员进质量看板、拥有全部功能；检验员进批次检测、只保留检测与台账功能 #}
         <div class="v3-field auth-field">
-          <label for="username">邮箱</label>
+          <label>登录角色</label>
+          <div class="role-switch" role="radiogroup" aria-label="登录角色">
+            <label class="role-opt">
+              <input type="radio" name="role" value="检验员" {% if role != '管理员' %}checked{% endif %}>
+              <span><b>检验员</b><small>检测工具 · 台账复核</small></span>
+            </label>
+            <label class="role-opt">
+              <input type="radio" name="role" value="管理员" {% if role == '管理员' %}checked{% endif %}>
+              <span><b>管理员</b><small>全部功能 · 系统管理</small></span>
+            </label>
+          </div>
+          <p class="auth-hint err" data-err="role" hidden></p>
+        </div>
+        <div class="v3-field auth-field">
+          <label for="username">邮箱 / 本地账号</label>
           <div class="auth-input">
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3.5 7.5 8.5 5.7 8.5-5.7"/></svg>
-            <input id="username" name="username" type="text" required autofocus autocomplete="username" inputmode="email" spellcheck="false" placeholder="name@example.com" value="{{ username or '' }}">
+            <input id="username" name="username" type="text" required autofocus autocomplete="username" spellcheck="false" placeholder="name@example.com 或 admin" value="{{ username or '' }}">
           </div>
+          <p class="auth-hint err" data-err="username" hidden></p>
         </div>
         <div class="v3-field auth-field">
           <div class="auth-label-row">
@@ -59,6 +75,7 @@
               <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18"/><path d="M10.6 5.2A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a16.4 16.4 0 0 1-3.1 4.1"/><path d="M6.5 6.7C3.9 8.3 2 12 2 12s3.5 7 10 7c1.6 0 3.1-.4 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
             </button>
           </div>
+          <p class="auth-hint err" data-err="password" hidden></p>
         </div>
         <button class="v3-btn auth-submit" type="submit">
           <span class="auth-submit-text">登录</span>

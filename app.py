@@ -29,7 +29,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
 from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
                    request, send_file, session, url_for)
@@ -38,8 +38,10 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 from sqlalchemy import case, func
 from werkzeug.security import check_password_hash, generate_password_hash
 
-# 与 manage 蓝图共用：auth.py 放登录校验与公开模式开关，extensions.py 放唯一的 db 实例
-from auth import PUBLIC_MODE, login_required
+# 与 manage 蓝图共用：auth.py 放登录校验、角色权限与公开模式开关，extensions.py 放唯一的 db 实例
+from auth import (PUBLIC_MODE, ROLE_ADMIN, ROLE_INSPECTOR, ROLES,
+                  admin_required, home_endpoint, is_admin, login_required,
+                  path_allowed_for_role)
 from extensions import db
 
 BASE = Path(__file__).resolve().parent
@@ -147,7 +149,8 @@ _INFER_RATE_TIMES: dict[str, list[float]] = {}
 
 # 静态资源指纹：文件改动后 URL 自动变化，浏览器可放心长缓存
 _ASSET_NAMES = ("style.css", "v4.css", "lab.css", "fix.css", "v4.js", "detect.js",
-                "auth.js", "lab.js", "base.js", "csrf.js", "theme-init.js", "echarts.min.js")
+                "auth.js", "lab.js", "base.js", "csrf.js", "theme-init.js", "echarts.min.js",
+                "validate.js", "records.js", "batches.js", "manage.js")
 ASSET_VERSION = str(max(
     [int((BASE / "static" / n).stat().st_mtime) for n in _ASSET_NAMES if (BASE / "static" / n).exists()] or [0]
 ))
@@ -405,16 +408,13 @@ def _load_upload_stream(stream):
 
 @app.context_processor
 def inject_mode():
+    """模板公共变量：公开模式、静态资源指纹、CSRF 令牌与当前角色权限。"""
     return {"public_mode": PUBLIC_MODE, "asset_v": ASSET_VERSION,
-            "csrf_token": _csrf_token}
+            "csrf_token": _csrf_token, "is_admin": is_admin(),
+            "current_role": session.get("role", "")}
 
 
-# 登录校验装饰器 login_required 已移至 auth.py，供 manage 蓝图共用。
-
-
-@app.context_processor
-def inject_mode():
-    return {"public_mode": PUBLIC_MODE}
+# 登录校验装饰器 login_required / admin_required 已移至 auth.py，供 manage 蓝图共用。
 
 
 def current_operator() -> str:
@@ -560,11 +560,17 @@ def _recall_error(data: dict, fallback: str) -> tuple[str, dict]:
     return str(msg), errors
 
 
-def _sync_external_user(email: str, remote: dict | None = None) -> "User":
-    """把主站账号映射成本地用户；本地只保存邮箱和角色，不保存主站密码。"""
+def _sync_external_user(email: str, remote: dict | None = None,
+                        force_role: str | None = None) -> "User":
+    """把主站账号映射成本地用户；本地只保存邮箱和角色，不保存主站密码。
+
+    注册入口固定传 force_role=检验员，保证自助注册只能得到检验员账号；
+    登录入口沿用主站返回的角色（ADMIN → 管理员，其余 → 检验员）。
+    """
     uname = email.strip().lower()
     remote = remote or {}
-    role = "管理员" if str(remote.get("role", "")).upper() == "ADMIN" else "检验员"
+    remote_role = ROLE_ADMIN if str(remote.get("role", "")).upper() == "ADMIN" else ROLE_INSPECTOR
+    role = force_role or remote_role
     user = User.query.filter_by(username=uname).first()
     if user is None:
         user = User(username=uname, password_hash=generate_password_hash(secrets.token_urlsafe(32)), role=role)
@@ -576,15 +582,17 @@ def _sync_external_user(email: str, remote: dict | None = None) -> "User":
 
 
 def _enter(user: "User", next_url: str = "") -> "redirect":
-    """写会话并安全跳转，挡住 //evil.com 之类的开放重定向。"""
+    """写会话并按角色跳转：管理员 → 质量看板，检验员 → 批次检测工作台。
+
+    如果带了 next 参数，只有站内且该角色有权限访问的地址才跳过去；
+    否则回落到所属角色的默认首页，同时挡住 //evil.com 之类的开放重定向。
+    """
     session.clear()
     session.permanent = True
     session.update(uid=user.id, username=user.username, role=user.role)
-    parsed = urlsplit(next_url)
-    if (parsed.scheme or parsed.netloc or not next_url.startswith("/")
-            or next_url.startswith("//") or "\\" in next_url):
-        next_url = url_for("upload_page")
-    return redirect(next_url)
+    if next_url and path_allowed_for_role(user.role, next_url):
+        return redirect(next_url)
+    return redirect(url_for(home_endpoint(user.role)))
 
 
 # ---------------------------------------------------------------- 人机验证与验证码限流
@@ -740,19 +748,37 @@ def login():
     next_url = request.args.get("next", "")
     if request.method == "GET":
         if not PUBLIC_MODE and session.get("uid") and session.get("uid") > 0:
-            return redirect(url_for("upload_page"))
-        return render_template("login.html", error=None, username="", next_url=next_url)
+            return redirect(url_for(home_endpoint(session.get("role"))))
+        role = request.args.get("role", "")
+        if role not in ROLES:
+            role = ROLE_INSPECTOR
+        return render_template("login.html", error=None, username="", role=role, next_url=next_url)
     username = request.form.get("username", "").strip()
     password = request.form.get("password", "")
+    role = (request.form.get("role") or "").strip()
     next_url = request.form.get("next") or next_url
+    selected_role = role if role in ROLES else ROLE_INSPECTOR
+
+    def fail(msg: str, uname: str = username):
+        return render_template("login.html", error=msg, username=uname,
+                               role=selected_role, next_url=next_url)
+
+    if role not in ROLES:
+        return fail("请选择登录角色：管理员或检验员")
     if not username or not password:
-        return render_template("login.html", error="请填写邮箱和密码", username=username, next_url=next_url)
+        return fail("请填写账号和密码")
+
+    def role_mismatch(actual: str):
+        return fail(f"该账号是「{actual}」账号，请选择对应角色后再登录。")
+
     if "@" in username:
         # 真实账号：交给回问主站校验，成功后映射成本地用户。
         # 如果管理员在质检档案里给该邮箱账号重置过本地密码，也允许用本地密码登录。
         email = username.lower()
         local = User.query.filter_by(username=email).first()
         if local and check_password_hash(local.password_hash, password):
+            if local.role != role:
+                return role_mismatch(local.role)
             return _enter(local, next_url)
         # 短口令（如 6 位数字）在本站直接收，交给主站时用确定性派生的强口令。
         short = len(password) < 12
@@ -762,21 +788,26 @@ def login():
             status, data = _recall_auth("/auth/login", {"email": email, "password": candidate})
             if status in (200, 201) and (data.get("user") or data.get("accessToken")):
                 remote = data.get("user") if isinstance(data.get("user"), dict) else {}
-                return _enter(_sync_external_user(email, remote), next_url)
+                user = _sync_external_user(email, remote)
+                if user.role != role:
+                    return role_mismatch(user.role)
+                return _enter(user, next_url)
             if status == 0 or idx == len(candidates) - 1 or status not in (400, 401, 422):
                 break
         if status == 401:
-            return render_template("login.html", error="邮箱或密码不正确", username=username, next_url=next_url)
+            return fail("邮箱或密码不正确")
         if status in (400, 422):
             msg = _recall_error(data, "邮箱或密码不正确")[0]
-            return render_template("login.html", error=msg, username=username, next_url=next_url)
+            return fail(msg)
         msg = str(data.get("detail") or "主站认证服务暂时不可用，请稍后再试。")
-        return render_template("login.html", error=msg, username=username, next_url=next_url)
+        return fail(msg)
     # 兼容本地历史账号（课程演示账号 admin）
     user = User.query.filter_by(username=username).first()
     if user and check_password_hash(user.password_hash, password):
+        if user.role != role:
+            return role_mismatch(user.role)
         return _enter(user, next_url)
-    return render_template("login.html", error="账号或密码不正确", username=username, next_url=next_url)
+    return fail("账号或密码不正确")
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -784,7 +815,7 @@ def register():
     next_url = request.args.get("next", "")
     if request.method == "GET":
         if not PUBLIC_MODE and session.get("uid") and session.get("uid") > 0:
-            return redirect(url_for("upload_page"))
+            return redirect(url_for(home_endpoint(session.get("role"))))
         return render_template("register.html", error=None, field_errors={}, email="", code="", next_url=next_url)
     email = request.form.get("email", "").strip().lower()
     code = "".join(ch for ch in request.form.get("code", "") if ch.isdigit())[:6]
@@ -812,7 +843,8 @@ def register():
         status, data = _recall_auth("/auth/register", {"email": email, "password": _recall_pin_password(email, password), "code": code})
     if status in (200, 201) and (data.get("user") or data.get("accessToken")):
         remote = data.get("user") if isinstance(data.get("user"), dict) else {}
-        return _enter(_sync_external_user(email, remote), next_url)
+        # 自助注册只允许创建检验员账号，管理员账号由管理员在系统账号页维护
+        return _enter(_sync_external_user(email, remote, force_role=ROLE_INSPECTOR), next_url)
     msg, errors = _recall_error(data, "注册没有完成，请稍后再试")
     if status == 409:
         msg = "这个邮箱已经注册过了，可以直接登录。"
@@ -936,7 +968,7 @@ def gallery_page():
 @app.route("/batches")
 @login_required
 def batches_page():
-    """到货批次列表：查看每个批次的检测量、合格情况与创建入口。"""
+    """到货批次列表：查看每个批次的检测量、合格情况；新建入口仅管理员可用。"""
     rows = (
         db.session.query(
             Batch,
@@ -950,12 +982,30 @@ def batches_page():
         .order_by(Batch.arrival_date.desc(), Batch.id.desc())
         .all()
     )
-    return render_template("batches.html", rows=rows, today=date.today().isoformat(),
-                           food_map=FOOD_CN, total=len(rows))
+    # 列表数据打包成 JSON 交给 batches.js 渲染表格，模板里不再写 Jinja 循环
+    batch_rows = []
+    for b, n, ok_n, fail_n, pend_n in rows:
+        batch_rows.append({
+            "id": b.id,
+            "code": b.code,
+            "supplier": b.supplier,
+            "food": b.food,
+            "food_cn": FOOD_CN.get(b.food, b.food),
+            "arrival_date": b.arrival_date.isoformat() if b.arrival_date else "",
+            "records": int(n or 0),
+            "ok": int(ok_n or 0),
+            "fail": int(fail_n or 0),
+            "pending": int(pend_n or 0),
+            "use_url": url_for("upload_page", batch=b.id),
+        })
+    batches_data = {"rows": batch_rows, "total": len(batch_rows)}
+    return render_template("batches.html", batches_data=batches_data,
+                           today=date.today().isoformat(), food_map=FOOD_CN)
 
 
 @app.route("/batch/new", methods=["POST"])
 @login_required
+@admin_required
 def new_batch():
     code = (request.form.get("code") or "").strip()
     supplier = (request.form.get("supplier") or "").strip()
@@ -1025,15 +1075,53 @@ def records_page():
         "fail": filter_records(Record.query).filter(Record.status == "不合格").count(),
         "pending": filter_records(Record.query).filter(Record.status == "待复核").count(),
     }
-    filter_qs = urlencode({k: request.args.get(k) for k in ("food", "status", "start", "end")
-                           if request.args.get(k)})
-    return render_template("records.html", rows=rows, foods=foods, counts=counts,
-                           args=request.args, page=page, pages=pages, per_page=RECORDS_PER_PAGE,
-                           pager=_pager_numbers(page, pages), filter_qs=filter_qs)
+    filter_args = {k: request.args.get(k) for k in ("food", "status", "start", "end")
+                   if request.args.get(k)}
+    filter_qs = urlencode(filter_args)
+    # 表格行打包成 JSON，统一由 static/records.js 读取并生成 DOM（含人工复核表单）
+    record_rows = []
+    for r in rows:
+        recorded = r.created_at.strftime("%Y-%m-%d %H:%M") if r.created_at else ""
+        record_rows.append({
+            "id": r.id,
+            "created": recorded,
+            "time_short": r.created_at.strftime("%m-%d %H:%M") if r.created_at else "",
+            "image_url": url_for("media", filename=r.image_path),
+            "batch_code": r.batch.code if r.batch else "",
+            "supplier": r.batch.supplier if r.batch else "",
+            "food": r.food,
+            "food_cn": FOOD_CN.get(r.food, r.food),
+            "label_cn": labelcn(r.label),
+            "confidence_pct": round(r.confidence * 100, 1),
+            "confidence_width": "%.0f" % (r.confidence * 100),
+            "status": r.status,
+            "reviewed_label_cn": labelcn(r.reviewed_label) if r.reviewed_label else "",
+            "reviewer": r.reviewer or "",
+            "operator": r.operator,
+            "review_url": url_for("review", rid=r.id),
+            "fresh_label": f"{r.food}_fresh",
+            "rotten_label": f"{r.food}_rotten",
+        })
+    records_data = {
+        "rows": record_rows,
+        "counts": counts,
+        "page": page,
+        "pages": pages,
+        "per_page": RECORDS_PER_PAGE,
+        "pager": _pager_numbers(page, pages),
+        "filter_qs": filter_qs,
+        "page_url": url_for("records_page"),
+        "can_export": bool(is_admin()),
+        "export_url": url_for("records_csv", **filter_args),
+    }
+    return render_template("records.html", foods=foods, records_data=records_data,
+                           args=request.args, per_page=RECORDS_PER_PAGE,
+                           is_admin=is_admin())
 
 
 @app.route("/records.csv")
 @login_required
+@admin_required
 def records_csv():
     rows = filter_records(Record.query).order_by(Record.created_at.desc()).all()
     buf = io.StringIO()
@@ -1049,6 +1137,7 @@ def records_csv():
 
 @app.route("/stats")
 @login_required
+@admin_required
 def stats_page():
     return render_template("stats.html")
 
@@ -1521,6 +1610,7 @@ def media(filename: str):
 
 @app.route("/api/stats")
 @login_required
+@admin_required
 def api_stats():
     now = time.time()
     with _STATS_LOCK:
@@ -1589,13 +1679,15 @@ with app.app_context():
     if _admin is None:
         db.session.add(User(username=ADMIN_USER,
                             password_hash=generate_password_hash(ADMIN_PASSWORD),
-                            role="管理员"))
+                            role=ROLE_ADMIN))
         db.session.commit()
         print(f"[账号] 已创建 {ADMIN_USER}")
-    elif not check_password_hash(_admin.password_hash, ADMIN_PASSWORD):
+    elif (not check_password_hash(_admin.password_hash, ADMIN_PASSWORD)
+          or _admin.role != ROLE_ADMIN):
         _admin.password_hash = generate_password_hash(ADMIN_PASSWORD)
+        _admin.role = ROLE_ADMIN
         db.session.commit()
-        print(f"[账号] 已重置 {ADMIN_USER} 的密码")
+        print(f"[账号] 已重置 {ADMIN_USER} 的密码与管理员角色")
 
 
 # ---------------------------------------------------------------- 质检档案模块

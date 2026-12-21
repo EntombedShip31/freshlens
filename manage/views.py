@@ -1,19 +1,34 @@
 """质检档案路由：供应商 / 食材分类 / 系统账号。
 
 来源标注：功能参照「食安慧眼1」的供应商与分类管理，按 freshlens 的写法实现。
+权限：整个蓝图仅管理员可访问（检验员访问页面返回 403，访问接口返回 JSON 403）。
+列表数据统一打包成 JSON 交给 manage/templates 内嵌，再由 manage.js 渲染表格与卡片。
 """
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
-from auth import login_required
+from auth import admin_required, login_required
 from extensions import db
 
 from . import manage_bp
 from .models import FoodCategory, Supplier
 
 USER = None  # 由 init_manage 注入的 freshlens 账号模型
+
+
+def _pager_json(pager):
+    """把 Flask-SQLAlchemy 分页对象整理成前端分页条需要的最小字段。"""
+    return {
+        "page": pager.page,
+        "pages": pager.pages or 1,
+        "total": pager.total,
+        "has_prev": pager.has_prev,
+        "has_next": pager.has_next,
+        "prev_num": pager.prev_num,
+        "next_num": pager.next_num,
+    }
 
 
 def _back():
@@ -24,6 +39,7 @@ def _back():
 
 @manage_bp.route("/suppliers")
 @login_required
+@admin_required
 def suppliers_page():
     keyword = (request.args.get("keyword") or "").strip()
     query = Supplier.query
@@ -33,11 +49,23 @@ def suppliers_page():
                                  Supplier.phone.ilike(like), Supplier.address.ilike(like)))
     page = max(1, request.args.get("page", 1, type=int))
     pager = query.order_by(Supplier.id.desc()).paginate(page=page, per_page=10, error_out=False)
-    return render_template("suppliers.html", pager=pager, keyword=keyword)
+    items = [{
+        "id": s.id,
+        "name": s.name,
+        "contact": s.contact or "",
+        "phone": s.phone or "",
+        "address": s.address or "",
+        "created_at": s.created_at.strftime("%Y-%m-%d %H:%M") if s.created_at else "",
+        "delete_url": url_for("manage.supplier_delete", rid=s.id),
+    } for s in pager.items]
+    data = {"items": items, "pager": _pager_json(pager), "keyword": keyword,
+            "page_url": url_for("manage.suppliers_page")}
+    return render_template("suppliers.html", keyword=keyword, data=data)
 
 
 @manage_bp.route("/suppliers/save", methods=["POST"])
 @login_required
+@admin_required
 def supplier_save():
     rid = (request.form.get("id") or "").strip()
     name = (request.form.get("name") or "").strip()
@@ -74,6 +102,7 @@ def supplier_save():
 
 @manage_bp.route("/suppliers/<int:rid>/delete", methods=["POST"])
 @login_required
+@admin_required
 def supplier_delete(rid):
     item = db.session.get(Supplier, rid) or abort(404)
     name = item.name
@@ -85,13 +114,17 @@ def supplier_delete(rid):
 
 @manage_bp.route("/categories")
 @login_required
+@admin_required
 def categories_page():
     rows = FoodCategory.query.order_by(FoodCategory.id).all()
-    return render_template("categories.html", rows=rows)
+    items = [{"id": c.id, "name": c.name, "note": c.note or ""} for c in rows]
+    data = {"items": items, "total": len(items)}
+    return render_template("categories.html", data=data)
 
 
 @manage_bp.route("/categories/save", methods=["POST"])
 @login_required
+@admin_required
 def category_save():
     rid = (request.form.get("id") or "").strip()
     name = (request.form.get("name") or "").strip()
@@ -120,6 +153,7 @@ def category_save():
 
 @manage_bp.route("/accounts")
 @login_required
+@admin_required
 def accounts_page():
     keyword = (request.args.get("keyword") or "").strip()
     query = USER.query
@@ -128,11 +162,25 @@ def accounts_page():
         query = query.filter(or_(USER.username.ilike(like), USER.role.ilike(like)))
     page = max(1, request.args.get("page", 1, type=int))
     pager = query.order_by(USER.id).paginate(page=page, per_page=8, error_out=False)
-    return render_template("accounts.html", pager=pager, users=pager.items, keyword=keyword)
+    users = [{
+        "id": u.id,
+        "username": u.username,
+        "initial": (u.username[:1] or "?").upper(),
+        "role": u.role,
+        "is_admin": u.role == "管理员",
+        "is_email": "@" in u.username,
+        "is_self": u.id == session.get("uid"),
+        "password_url": url_for("manage.account_password", uid=u.id),
+        "delete_url": url_for("manage.account_delete", uid=u.id),
+    } for u in pager.items]
+    data = {"users": users, "pager": _pager_json(pager), "keyword": keyword,
+            "page_url": url_for("manage.accounts_page")}
+    return render_template("accounts.html", keyword=keyword, data=data)
 
 
 @manage_bp.route("/accounts/save", methods=["POST"])
 @login_required
+@admin_required
 def account_save():
     username = (request.form.get("username") or "").strip()
     role = request.form.get("role") if request.form.get("role") in ("管理员", "检验员") else "检验员"
@@ -163,6 +211,7 @@ def account_save():
 
 @manage_bp.route("/accounts/<int:uid>/password", methods=["POST"])
 @login_required
+@admin_required
 def account_password(uid):
     user = db.session.get(USER, uid) or abort(404)
     password = request.form.get("password") or ""
@@ -182,6 +231,7 @@ def account_password(uid):
 
 @manage_bp.route("/accounts/<int:uid>/delete", methods=["POST"])
 @login_required
+@admin_required
 def account_delete(uid):
     user = db.session.get(USER, uid)
     if user is None:

@@ -2,11 +2,11 @@
 {% block title %}食材分类 · 食安慧眼{% endblock %}
 {% block body %}
 {# ============================================================
-   食材分类页
-   1. 顶部标题 + 二级导航
-   2. 工具条：标题、数量、新增分类按钮
-   3. 分类卡片墙：每张卡片显示编号、名称、备注和编辑入口
-   4. 新增/编辑分类弹窗
+   食材分类页（仅管理员；分类卡片墙由 manage.js 根据 JSON 数据生成）
+   1. 顶部标题
+   2. 工具条：标题、数量（JS 填充）、新增分类按钮
+   3. 分类卡片墙容器 #categoryGrid（JS 生成每张卡片：编号、名称、备注、编辑入口）
+   4. 新增/编辑分类弹窗（带字段级校验）
    ============================================================ #}
 <div class="arc-page">
   <header class="page4-head">
@@ -18,43 +18,36 @@
 
   <div class="arc-bar">
     <div class="arc-bar-title">
-      <h2>分类字典 <span class="arc-count">共 {{ rows|length }} 个分类</span></h2>
+      <h2>分类字典 <span class="arc-count" id="categoryCount">共 — 个分类</span></h2>
     </div>
     <button class="v3-btn sm" type="button" data-category-add>新增分类</button>
   </div>
 
-  <div class="arc-cat-grid">
-    {% for c in rows %}
-    <article class="arc-cat">
-      <div class="arc-cat-top">
-        <span class="arc-id">#{{ c.id }}</span>
-        <button class="arc-btn" type="button" data-category-edit data-id="{{ c.id }}" data-name="{{ c.name }}" data-remark="{{ c.note or '' }}">编辑</button>
-      </div>
-      <h3>{{ c.name }}</h3>
-      <p>{{ c.note or '暂无备注说明' }}</p>
-    </article>
-    {% else %}
-    <div class="arc-empty arc-cat-empty">
-      <span>⌕</span>
-      <b>还没有食材分类</b>
-      <small>点击右上角「新增分类」建立品类字典。</small>
-    </div>
-    {% endfor %}
-  </div>
+  <div class="arc-cat-grid" id="categoryGrid"></div>
 
   {# ---------- 新增 / 编辑分类弹窗 ---------- #}
   <div class="v3-mask" id="categoryDlg" role="dialog" aria-modal="true" aria-labelledby="categoryDlgTitle">
     <div class="v3-dlg arc-dlg">
       <h3 id="categoryDlgTitle">新增分类</h3>
-      <form method="post" action="{{ url_for('manage.category_save') }}">
+      <form method="post" action="{{ url_for('manage.category_save') }}" id="categoryForm" novalidate>
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <input type="hidden" name="id" id="catId">
-        <div class="v3-field"><label for="catName">分类名称</label><input type="text" name="name" id="catName" required maxlength="32" placeholder="例如：叶菜类"></div>
-        <div class="v3-field"><label for="catRemark">备注说明</label><input type="text" name="note" id="catRemark" maxlength="128" placeholder="选填"></div>
+        <div class="v3-field">
+          <label for="catName">分类名称</label>
+          <input type="text" name="name" id="catName" required maxlength="32" placeholder="例如：叶菜类" autocomplete="off">
+          <p class="field-err" hidden></p>
+        </div>
+        <div class="v3-field">
+          <label for="catRemark">备注说明</label>
+          <input type="text" name="note" id="catRemark" maxlength="128" placeholder="选填" autocomplete="off">
+          <p class="field-err" hidden></p>
+        </div>
         <div class="row"><button type="button" class="v3-btn line" data-close>取消</button><button type="submit" class="v3-btn">保存</button></div>
       </form>
     </div>
   </div>
 </div>
+{# 分类数据 JSON：manage.js 读取后生成卡片墙 #}
+<script type="application/json" id="categoriesData">{{ data | tojson }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('manage.static', filename='manage.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('manage.static', filename='manage.js', v=asset_v) }}"></script>{% endblock %}

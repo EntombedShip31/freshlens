@@ -7,13 +7,16 @@
 from __future__ import annotations
 
 import io
+import json
 import os
+import re
 import shutil
 import sys
 import tempfile
 import unittest
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -70,10 +73,6 @@ class AppTestCase(unittest.TestCase):
             cls.admin = m.User.query.filter_by(username=m.ADMIN_USER).first()
             cls.admin_id = cls.admin.id
 
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(_TMP, ignore_errors=True)
-
     def setUp(self):
         with self.app.app_context():
             m.db.session.query(m.Record).delete()
@@ -92,6 +91,12 @@ class AppTestCase(unittest.TestCase):
             sess["role"] = "管理员"
             sess["_csrf"] = "test-csrf-token"
         self.csrf = {"X-CSRF-Token": "test-csrf-token"}
+
+    def _json_block(self, html: str, block_id: str):
+        """从页面 HTML 中取出 <script type="application/json" id="..."> 数据块并解析。"""
+        match = re.search(r'<script type="application/json" id="%s">(.*?)</script>' % block_id, html, re.S)
+        self.assertIsNotNone(match, f"missing JSON block {block_id}")
+        return json.loads(match.group(1))
 
     def _make_batch(self, code="BT-TEST-01", supplier="测试供应商", food="apple", arrival=None):
         with self.app.app_context():
@@ -215,13 +220,24 @@ class RecordsTests(AppTestCase):
         r = self.client.get("/records")
         self.assertEqual(r.status_code, 200)
         html = r.data.decode("utf-8")
-        self.assertIn("第 1 / 2 页", html)
+        self.assertIn('id="recordsBody"', html)
+        data1 = self._json_block(html, "recordsData")
+        self.assertEqual(data1["page"], 1)
+        self.assertEqual(data1["pages"], 2)
+        self.assertEqual(len(data1["rows"]), 15)
         r2 = self.client.get("/records?page=2")
         self.assertEqual(r2.status_code, 200)
-        self.assertIn("第 2 / 2 页", r2.data.decode("utf-8"))
+        data2 = self._json_block(r2.data.decode("utf-8"), "recordsData")
+        self.assertEqual(data2["page"], 2)
+        self.assertEqual(len(data2["rows"]), 1)
         csv_resp = self.client.get("/records.csv?status=合格")
         self.assertEqual(csv_resp.status_code, 200)
         self.assertEqual(csv_resp.data.decode("utf-8-sig").count("\n"), 17)
+
+    def _json_block(self, html: str, block_id: str):
+        m = re.search(r'<script type="application/json" id="%s">(.*?)</script>' % block_id, html, re.S)
+        self.assertIsNotNone(m, f"missing JSON block {block_id}")
+        return json.loads(m.group(1))
 
     def test_review_and_undo(self):
         bid = self._make_batch()
@@ -319,7 +335,214 @@ class PageTests(AppTestCase):
         self._make_batch()
         r = self.client.get("/batches")
         self.assertEqual(r.status_code, 200)
-        self.assertIn("BT-TEST-01", r.data.decode("utf-8"))
+        html = r.data.decode("utf-8")
+        data = self._json_block(html, "batchesData")
+        self.assertEqual(data["total"], 1)
+        self.assertEqual(data["rows"][0]["code"], "BT-TEST-01")
+        self.assertIn('id="batchesBody"></tbody>', html)
+
+
+def tearDownModule():
+    """整个测试模块跑完后统一删除临时数据库目录（避免每个测试类提前删掉共享库）。"""
+    shutil.rmtree(_TMP, ignore_errors=True)
+
+
+class RolePermissionTests(unittest.TestCase):
+    """角色登录、注册限定检验员、页面与接口的角色权限。"""
+
+    @classmethod
+    def setUpClass(cls):
+        m.app.config.update(TESTING=True)
+        cls.app = m.app
+        with m.app.app_context():
+            cls.admin = m.User.query.filter_by(username=m.ADMIN_USER).first()
+
+    def setUp(self):
+        self.client = self.app.test_client()
+        # 清理可能残留的检验员账号
+        with self.app.app_context():
+            m.db.session.query(m.User).filter(m.User.username == "inspector01").delete()
+            m.db.session.commit()
+        with self.app.app_context():
+            m.db.session.add(m.User(username="inspector01",
+                                    password_hash=m.generate_password_hash("123456"),
+                                    role="检验员"))
+            m.db.session.commit()
+
+    def _fresh_client_with_csrf(self):
+        c = self.app.test_client()
+        with c.session_transaction() as sess:
+            sess["_csrf"] = "role-test-csrf"
+        return c
+
+    def test_login_page_has_role_selector_and_register_note(self):
+        html = self.client.get("/login").data.decode("utf-8")
+        self.assertIn('name="role"', html)
+        self.assertIn('value="管理员"', html)
+        self.assertIn('value="检验员"', html)
+        reg = self.client.get("/register").data.decode("utf-8")
+        self.assertIn("auth-role-note", reg)
+        self.assertIn("检验员", reg)
+
+    def test_login_without_role_rejected(self):
+        c = self._fresh_client_with_csrf()
+        r = c.post("/login", data={"_csrf": "role-test-csrf", "username": "admin", "password": "unit-test-admin-pw"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("请选择登录角色", r.data.decode("utf-8"))
+
+    def test_admin_login_redirects_to_stats(self):
+        c = self._fresh_client_with_csrf()
+        r = c.post("/login", data={"_csrf": "role-test-csrf", "username": "admin",
+                                  "password": "unit-test-admin-pw", "role": "管理员"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/stats"))
+        with c.session_transaction() as sess:
+            self.assertEqual(sess["role"], "管理员")
+
+    def test_inspector_login_redirects_to_upload(self):
+        c = self._fresh_client_with_csrf()
+        r = c.post("/login", data={"_csrf": "role-test-csrf", "username": "inspector01",
+                                  "password": "123456", "role": "检验员"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/"))
+        with c.session_transaction() as sess:
+            self.assertEqual(sess["role"], "检验员")
+
+    def test_login_role_mismatch_rejected(self):
+        c = self._fresh_client_with_csrf()
+        r = c.post("/login", data={"_csrf": "role-test-csrf", "username": "inspector01",
+                                  "password": "123456", "role": "管理员"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("对应角色", r.data.decode("utf-8"))
+        r2 = c.post("/login", data={"_csrf": "role-test-csrf", "username": "admin",
+                                   "password": "unit-test-admin-pw", "role": "检验员"})
+        self.assertEqual(r2.status_code, 200)
+        self.assertIn("对应角色", r2.data.decode("utf-8"))
+
+    def test_inspector_next_to_admin_page_falls_back_home(self):
+        c = self._fresh_client_with_csrf()
+        r = c.post("/login?next=/stats", data={"_csrf": "role-test-csrf", "username": "inspector01",
+                                               "password": "123456", "role": "检验员"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/"))
+
+    def test_register_forces_inspector_even_if_remote_admin(self):
+        c = self._fresh_client_with_csrf()
+        fake = {"user": {"role": "ADMIN"}}
+        with mock.patch.object(m, "_recall_auth", return_value=(200, fake)) as patch_auth:
+            r = c.post("/register", data={
+                "_csrf": "role-test-csrf", "email": "newbie@example.com",
+                "code": "123456", "password": "123456", "password2": "123456",
+            })
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/"))
+        self.assertTrue(patch_auth.called)
+        with self.app.app_context():
+            u = m.User.query.filter_by(username="newbie@example.com").first()
+            self.assertIsNotNone(u)
+            self.assertEqual(u.role, "检验员")
+            m.db.session.delete(u)
+            m.db.session.commit()
+        with c.session_transaction() as sess:
+            self.assertEqual(sess["role"], "检验员")
+
+    def _login_session(self, role):
+        c = self.app.test_client()
+        with c.session_transaction() as sess:
+            sess["uid"] = self.admin.id if role == "管理员" else self.admin.id + 100
+            sess["username"] = "admin" if role == "管理员" else "inspector01"
+            sess["role"] = role
+            sess["_csrf"] = "role-test-csrf"
+        return c
+
+    def test_inspector_blocked_from_admin_pages_and_apis(self):
+        c = self._login_session("检验员")
+        for path in ("/stats", "/records.csv", "/suppliers", "/categories", "/accounts"):
+            r = c.get(path)
+            self.assertEqual(r.status_code, 403, path)
+        r = c.get("/api/stats")
+        self.assertEqual(r.status_code, 403)
+        self.assertTrue(r.is_json)
+        r = c.post("/batch/new", data={"_csrf": "role-test-csrf", "code": "BT-X-01",
+                                       "supplier": "测试", "food": "apple",
+                                       "arrival_date": "2026-12-21"})
+        self.assertEqual(r.status_code, 403)
+
+    def test_inspector_keeps_detection_and_records_pages(self):
+        c = self._login_session("检验员")
+        for path in ("/", "/try", "/gallery", "/records", "/batches", "/model"):
+            self.assertEqual(c.get(path).status_code, 200, path)
+        html = c.get("/batches").data.decode("utf-8")
+        self.assertNotIn('id="batchForm"', html)
+        self.assertIn("role-tip", html)
+        records_html = c.get("/records").data.decode("utf-8")
+        self.assertNotIn("export-button", records_html)
+        home_html = c.get("/").data.decode("utf-8")
+        self.assertNotIn('id="homeBatchForm"', home_html)
+        # 导航隐藏管理功能入口
+        self.assertNotIn('href="/suppliers"', home_html)
+        self.assertNotIn('href="/stats"', home_html)
+
+    def test_admin_can_access_manage_pages(self):
+        c = self._login_session("管理员")
+        for path in ("/stats", "/suppliers", "/categories", "/accounts"):
+            self.assertEqual(c.get(path).status_code, 200, path)
+        self.assertEqual(c.get("/api/stats").status_code, 200)
+
+
+class TableJsonTests(AppTestCase):
+    """列表数据 JSON 与前端渲染容器（台账 / 批次 / 供应商 / 分类 / 账号）。"""
+
+    def _json_block(self, html: str, block_id: str):
+        m = re.search(r'<script type="application/json" id="%s">(.*?)</script>' % block_id, html, re.S)
+        self.assertIsNotNone(m, f"missing JSON block {block_id}")
+        return json.loads(m.group(1))
+
+    def test_records_json_and_empty_tbody(self):
+        bid = self._make_batch()
+        rid = self._make_record(bid, food="banana", label="banana_rotten", confidence=0.876, status="不合格")
+        html = self.client.get("/records").data.decode("utf-8")
+        self.assertIn('id="recordsBody"></tbody>', html)
+        data = self._json_block(html, "recordsData")
+        self.assertEqual(len(data["rows"]), 1)
+        row = data["rows"][0]
+        self.assertEqual(row["id"], rid)
+        self.assertEqual(row["food_cn"], "香蕉")
+        self.assertEqual(row["label_cn"], "香蕉·变质")
+        self.assertIn("banana_fresh", row["fresh_label"])
+
+    def test_suppliers_json_and_js_rendering_hooks(self):
+        html = self.client.get("/suppliers").data.decode("utf-8")
+        self.assertIn('id="suppliersBody"', html)
+        self.assertNotIn("{% for", html)
+        data = self._json_block(html, "suppliersData")
+        self.assertTrue(data["items"])
+        self.assertIn("pager", data)
+        self.assertTrue(all("delete_url" in x for x in data["items"]))
+
+    def test_categories_json(self):
+        html = self.client.get("/categories").data.decode("utf-8")
+        self.assertIn('id="categoryGrid"', html)
+        data = self._json_block(html, "categoriesData")
+        self.assertEqual(data["total"], len(data["items"]))
+        self.assertTrue(data["items"])
+
+    def test_accounts_json(self):
+        html = self.client.get("/accounts").data.decode("utf-8")
+        self.assertIn('id="accountsBody"', html)
+        data = self._json_block(html, "accountsData")
+        self.assertTrue(any(u["username"] == m.ADMIN_USER and u["is_admin"] for u in data["users"]))
+
+    def test_new_frontend_assets_served(self):
+        for name in ("validate.js", "records.js", "batches.js"):
+            r = self.client.get(f"/static/{name}")
+            try:
+                self.assertEqual(r.status_code, 200, name)
+            finally:
+                r.close()
+        html = self.client.get("/records").data.decode("utf-8")
+        self.assertIn("validate.js?v=", html)
+        self.assertIn("records.js?v=", html)
 
 
 if __name__ == "__main__":
