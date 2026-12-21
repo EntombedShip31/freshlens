@@ -300,12 +300,15 @@
       const trigger = group.querySelector('.v3-nav-trigger');
       const mega = group.querySelector('.v3-mega');
 
-      // 点击触发按钮：开/关当前分类
+      // 点击触发按钮：直接进入该分类下的第一个子页面（不再只做开/关）
       if (trigger) {
         trigger.addEventListener('click', e => {
           e.stopPropagation();
-          if (activeGroup === group) setActive(null);
-          else setActive(group);
+          const firstItem = group.querySelector('.v3-mega-item');
+          if (firstItem) {
+            setActive(null);
+            window.location.href = firstItem.href;
+          }
         });
       }
 
